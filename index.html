@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Game</title>
+    <link rel="stylesheet" href="./src/styles/main.css">
+</head>
+<body>
+    <div id="app">
+        <!-- CONTENEDOR DEL CANVAS -->
+        <div id="canvas-container"></div>
+        
+        <div id="loading-screen">
+            <div class="loading-content">
+                <h1>Cargando modelo 3D...</h1>
+                <div class="progress-bar">
+                    <div class="progress"></div>
+                </div>
+                <div class="loading-text">0%</div>
+            </div>
+        </div>
+
+        <div id="ui" class="ui-hidden">
+            <div class="controls">
+                <h3>Rueda de Hamster - Controles</h3>
+                <p>🖱️ Arrastrar: Rotar cámara</p>
+                <p>🔄 Rueda: Zoom</p>
+                <p>🔄 Click derecho: Mover cámara</p>
+                <p>🔄 R: Reset cámara</p>
+                <p>🔄 Espacio: Rotar rueda</p>
+                <p>🔄 D: Debug</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>

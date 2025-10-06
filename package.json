@@ -1,0 +1,19 @@
+{
+  "name": "gamejs",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "serve": "vite preview",
+    "deploy": "npm run build && echo 'Listo para deploy en dist/'"
+  },
+  "dependencies": {
+    "three": "^0.158.0"
+  },
+  "devDependencies": {
+    "terser": "^5.44.0",
+    "vite": "^5.0.0"
+  }
+}
