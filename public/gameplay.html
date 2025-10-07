@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎮 Gameplay - Hamster Wheel</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #0a0a0a;
+            overflow: hidden;
+            color: white;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .game-ui {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #00ff88;
+            border-radius: 10px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        #camera-info-panel {
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            min-width: 300px;
+            text-align: center;
+            background: rgba(0, 0, 255, 0.7);
+            border-color: #4444ff;
+        }
+
+        .ui-title {
+            color: #00ff88;
+            font-size: 14px;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            font-family: 'Arial', sans-serif;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #333;
+            border-top: 5px solid #00ff88;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            color: #00ff88;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        canvas {
+            display: block;
+        }
+    </style>
+
+    <!-- Three.js desde CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls desde CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/controls/OrbitControls.js"></script>
+    <!-- GLTFLoader desde CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/GLTFLoader.js"></script>
+</head>
+
+<body>
+    <div id="loading-screen">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Cargando Gameplay...</div>
+    </div>
+
+    <div id="game-container"></div>
+
+    <div id="ui-overlay">
+        <div id="camera-info-panel" class="game-ui">
+            <div class="ui-title">CÁMARA EN VIVO</div>
+            <div id="camera-live-info">Esperando configuración...</div>
+        </div>
+    </div>
+
+    <script>
+        // Gameplay Manager
+        class GameplayManager {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.controls = null;
+                this.config = null;
+                this.animationId = null;
+
+                this.playerMesh = null;
+                this.wheelMesh = null;
+
+                this.setupEventListeners();
+            }
+
+            setupEventListeners() {
+                // Escuchar mensajes de GameConstruct
+                window.addEventListener('message', (event) => {
+                    if (event.data.type === 'GAMEPLAY_CONFIG') {
+                        console.log('🎮 Configuración recibida:', event.data.config);
+                        this.initialize(event.data.config);
+                    } else if (event.data.type === 'CAMERA_UPDATE') {
+                        this.updateCamera(event.data.data);
+                    }
+                });
+
+                // Manejar resize
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            async initialize(config) {
+                this.config = config;
+                console.log('🚀 Inicializando Gameplay...');
+
+                try {
+                    this.setupRenderer();
+                    this.setupScene();
+                    this.setupCamera();
+                    this.setupLights();
+                    this.setupControls();
+                    await this.loadSceneContent();
+                    this.startAnimationLoop();
+
+                    // Ocultar loading screen
+                    this.hideLoadingScreen();
+
+                    // Notificar que estamos listos
+                    if (window.opener) {
+                        window.opener.postMessage({ type: 'GAMEPLAY_READY' }, '*');
+                    }
+
+                    console.log('✅ Gameplay inicializado correctamente');
+
+                } catch (error) {
+                    console.error('❌ Error inicializando Gameplay:', error);
+                    document.getElementById('loading-screen').innerHTML =
+                        '<div style="color: #ff4444;">Error: ' + error.message + '</div>';
+                }
+            }
+
+            setupRenderer() {
+                this.renderer = new THREE.WebGLRenderer({
+                    antialias: true,
+                    alpha: true
+                });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+                document.getElementById('game-container').appendChild(this.renderer.domElement);
+                console.log('🎨 Renderer configurado');
+            }
+
+            setupScene() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x001122);
+                console.log('🎭 Escena creada');
+            }
+
+            setupCamera() {
+                const config = this.config.camera;
+                this.camera = new THREE.PerspectiveCamera(
+                    config.fov,
+                    window.innerWidth / window.innerHeight,
+                    config.near,
+                    config.far
+                );
+
+                this.camera.position.set(...config.position);
+                console.log('📷 Cámara configurada');
+            }
+
+            setupLights() {
+                const lightsConfig = this.config.lights;
+
+                // Luz ambiental
+                if (lightsConfig.ambient) {
+                    const ambientLight = new THREE.AmbientLight(
+                        lightsConfig.ambient.color,
+                        lightsConfig.ambient.intensity
+                    );
+                    this.scene.add(ambientLight);
+                }
+
+                // Luz direccional
+                if (lightsConfig.directional) {
+                    const directionalLight = new THREE.DirectionalLight(
+                        lightsConfig.directional.color,
+                        lightsConfig.directional.intensity
+                    );
+                    directionalLight.position.set(...lightsConfig.directional.position);
+                    directionalLight.castShadow = true;
+                    this.scene.add(directionalLight);
+                }
+
+                console.log('💡 Luces configuradas');
+            }
+
+            setupControls() {
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+
+                if (this.config.camera.target) {
+                    this.controls.target.set(...this.config.camera.target);
+                }
+
+                console.log('🎮 Controles configurados');
+            }
+
+            async loadSceneContent() {
+                // Piso simple
+                const floorGeometry = new THREE.PlaneGeometry(20, 20);
+                const floorMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x1a3a1a,
+                    roughness: 0.8
+                });
+                const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.y = -0.1;
+                floor.receiveShadow = true;
+                this.scene.add(floor);
+
+                // Crear rueda procedural (simple)
+                this.createProceduralWheel();
+
+                // Crear player
+                this.createPlayer();
+
+                console.log('🎯 Escena cargada');
+            }
+
+            createProceduralWheel() {
+                const wheelRadius = 4;
+                const wheelGeometry = new THREE.TorusGeometry(wheelRadius, 0.2, 16, 32);
+                const wheelMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x8B4513,
+                    metalness: 0.2,
+                    roughness: 0.8
+                });
+
+                this.wheelMesh = new THREE.Mesh(wheelGeometry, wheelMaterial);
+                this.wheelMesh.castShadow = true;
+                this.wheelMesh.receiveShadow = true;
+                this.wheelMesh.position.y = 4;
+
+                this.scene.add(this.wheelMesh);
+                console.log('🎡 Rueda procedural creada');
+            }
+
+            createPlayer() {
+                const playerGeometry = new THREE.BoxGeometry(0.3, 1, 0.3);
+                const playerMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xff0000
+                });
+
+                this.playerMesh = new THREE.Mesh(playerGeometry, playerMaterial);
+                this.playerMesh.castShadow = true;
+                this.playerMesh.position.set(-1, 6.7, 0);
+
+                this.scene.add(this.playerMesh);
+                console.log('🎮 Player creado');
+            }
+
+            startAnimationLoop() {
+                const animate = () => {
+                    this.animationId = requestAnimationFrame(animate);
+
+                    if (this.controls) {
+                        this.controls.update();
+                    }
+
+                    // Rotar rueda
+                    if (this.wheelMesh) {
+                        this.wheelMesh.rotation.z += 0.01;
+                    }
+
+                    if (this.scene && this.camera) {
+                        this.renderer.render(this.scene, this.camera);
+                    }
+                };
+
+                animate();
+                console.log('🔄 Game loop iniciado');
+            }
+
+            updateCamera(cameraData) {
+                if (this.camera && this.controls) {
+                    this.camera.position.set(...cameraData.position);
+                    this.controls.target.set(...cameraData.target);
+                    this.controls.update();
+
+                    // Actualizar UI
+                    const cameraInfo = document.getElementById('camera-live-info');
+                    if (cameraInfo) {
+                        cameraInfo.innerHTML = `
+                            Pos: X:${cameraData.position[0].toFixed(1)} 
+                            Y:${cameraData.position[1].toFixed(1)} 
+                            Z:${cameraData.position[2].toFixed(1)}<br>
+                            Target: X:${cameraData.target[0].toFixed(1)} 
+                            Y:${cameraData.target[1].toFixed(1)} 
+                            Z:${cameraData.target[2].toFixed(1)}
+                        `;
+                    }
+
+                    console.log('📷 Cámara actualizada desde GameConstruct');
+                }
+            }
+
+            onWindowResize() {
+                if (this.camera && this.renderer) {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                }
+            }
+
+            hideLoadingScreen() {
+                const loadingScreen = document.getElementById('loading-screen');
+                if (loadingScreen) {
+                    loadingScreen.style.opacity = '0';
+                    setTimeout(() => {
+                        loadingScreen.style.display = 'none';
+                    }, 500);
+                }
+            }
+        }
+
+        // Inicializar cuando la página cargue
+        window.addEventListener('DOMContentLoaded', () => {
+            window.gameplayManager = new GameplayManager();
+            console.log('✅ Gameplay Manager listo, esperando configuración...');
+        });
+    </script>
+</body>
+
+</html>
