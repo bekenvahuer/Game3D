@@ -1,4 +1,5 @@
 // 📁 src/main.js
+//version del boton para generar nueva ventana con vista de juego
 import * as THREE from 'three';
 import { Game } from './game/Game.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
