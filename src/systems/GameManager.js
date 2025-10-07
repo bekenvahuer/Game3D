@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { Game } from '../game/Game.js';
 import { AssetLoader } from '../utils/AssetLoader.js';
+import { CameraController } from './CameraController.js';
 
 export class GameManager {
     constructor() {
         this.game = null;
         this.assetLoader = new AssetLoader();
+        this.cameraController = null;
 
         this.config = {
             shadows: true,
@@ -38,11 +40,12 @@ export class GameManager {
         this.wheelMesh = null;
         this.wheelModel = null;
         this.lastTime = 0;
+        this.gameplayWindow = null;
     }
 
     async initialize() {
         try {
-            console.log('🚀 Iniciando prueba de la plantilla Three.js...');
+            console.log('🚀 Iniciando GameConstruct...');
 
             // Inicializar juego
             this.game = new Game(this.config);
@@ -54,8 +57,12 @@ export class GameManager {
             // Crear escena de prueba
             this.createTestScene();
 
-            // Crear botón para nueva ventana
-            this.createNewWindowButton();
+            // Inicializar controlador de cámara
+            this.cameraController = new CameraController(this);
+            this.cameraController.initialize();
+
+            // Crear interfaz de control
+            this.createControlInterface();
 
             // Ocultar loading screen
             this.hideLoadingScreen();
@@ -69,12 +76,88 @@ export class GameManager {
             // Configurar funciones globales
             this.setupGlobalFunctions();
 
-            console.log('✅ Prueba lista! Usa "game" en la consola para controles');
+            console.log('✅ GameConstruct listo!');
 
         } catch (error) {
             console.error('❌ Error en GameManager.initialize:', error);
             this.hideLoadingScreen();
             throw error;
+        }
+    }
+
+    createControlInterface() {
+        // Panel de control para la cámara
+        const controlPanel = document.createElement('div');
+        controlPanel.id = 'camera-control-panel';
+        controlPanel.style.cssText = `
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            z-index: 1000;
+            min-width: 250px;
+            border: 2px solid #00ff00;
+        `;
+
+        controlPanel.innerHTML = `
+            <h3 style="margin: 0 0 10px 0; color: #00ff00;">🎯 Control de Cámara</h3>
+            <div style="margin-bottom: 8px;">
+                <strong>Controles:</strong><br>
+                WASD/Flechas: Mover marcador<br>
+                Espacio: Subir | Shift+Espacio: Bajar<br>
+                R: Resetear posición<br>
+                Click + Arrastrar: Mover libremente
+            </div>
+            <div style="margin-bottom: 8px;">
+                <button id="toggle-camera-control" style="
+                    background: #00ff00; 
+                    color: black; 
+                    border: none; 
+                    padding: 8px 12px; 
+                    border-radius: 5px; 
+                    cursor: pointer;
+                    font-weight: bold;
+                ">🎮 Activar Control</button>
+            </div>
+            <div id="camera-info" style="font-size: 10px; opacity: 0.8;">
+                Posición: Calculando...
+            </div>
+        `;
+
+        document.body.appendChild(controlPanel);
+
+        // Event listener para el botón de control
+        document.getElementById('toggle-camera-control').addEventListener('click', () => {
+            this.toggleCameraControl();
+        });
+
+        // Actualizar información de cámara en tiempo real
+        setInterval(() => this.updateCameraInfo(), 100);
+    }
+
+    toggleCameraControl() {
+        const button = document.getElementById('toggle-camera-control');
+        const isActive = this.cameraController.isControlling;
+
+        this.cameraController.setControlling(!isActive);
+
+        button.textContent = !isActive ? '⏸️ Desactivar Control' : '🎮 Activar Control';
+        button.style.background = !isActive ? '#ff4444' : '#00ff00';
+    }
+
+    updateCameraInfo() {
+        const infoElement = document.getElementById('camera-info');
+        if (infoElement && this.cameraController.marker) {
+            const pos = this.cameraController.marker.position;
+            infoElement.innerHTML = `
+                Marcador: X:${pos.x.toFixed(1)} Y:${pos.y.toFixed(1)} Z:${pos.z.toFixed(1)}<br>
+                Cámara: ${this.cameraController.isControlling ? '🎮 CONTROlando' : '⚙️ Configurando'}
+            `;
         }
     }
 
@@ -311,6 +394,11 @@ export class GameManager {
     }
 
     openGameViewWindow() {
+        const initialCameraData = this.cameraController ? this.cameraController.getCameraData() : {
+            position: [-2, 8, 5],
+            target: [0, 5, 0]
+        };
+
         const gameViewConfig = {
             shadows: true,
             lights: {
@@ -321,24 +409,59 @@ export class GameManager {
             },
             camera: {
                 fov: 60, near: 0.1, far: 1000,
-                position: [-2, 8, 5], target: [0, 5, 0]
+                position: initialCameraData.position,
+                target: initialCameraData.target
             },
-            showUI: true
+            showUI: true,
+            cameraData: initialCameraData
         };
 
         const serializedConfig = encodeURIComponent(JSON.stringify(gameViewConfig));
 
-        const newWindow = window.open('', '_blank',
+        this.gameplayWindow = window.open('', '_blank',
             'width=1200,height=800,left=100,top=100,menubar=no,toolbar=no,location=no,status=no'
         );
 
-        if (!newWindow) {
+        if (!this.gameplayWindow) {
             alert('Por favor permite ventanas emergentes para esta función');
             return;
         }
 
-        this.writeGameViewHTML(newWindow, serializedConfig);
-        console.log('🪟 Nueva ventana de juego abierta');
+        // Guardar referencia global para comunicación
+        window.gameplayWindow = this.gameplayWindow;
+
+        this.writeGameViewHTML(this.gameplayWindow, serializedConfig);
+        console.log('🪟 Ventana Gameplay abierta');
+
+        // En el script de la ventana gameplay
+        window.addEventListener('message', (event) => {
+            if (event.data.type === 'CAMERA_UPDATE') {
+                const cameraData = event.data.data;
+
+                // Actualizar cámara en tiempo real
+                if (window.game && window.game.sceneManager) {
+                    const camera = window.game.sceneManager.currentCamera;
+                    const controls = window.game.sceneManager.controls;
+
+                    camera.position.set(...cameraData.position);
+                    controls.target.set(...cameraData.target);
+                    controls.update();
+
+                    console.log('📷 Cámara actualizada desde GameConstruct');
+                }
+            }
+        });
+    }
+
+    
+    handleGameplayMessage(event) {
+        if (event.data.type === 'GAMEPLAY_READY') {
+            console.log('🎮 Gameplay listo, enviando datos iniciales...');
+            // Enviar datos de cámara iniciales
+            if (this.cameraController) {
+                this.cameraController.broadcastCameraPosition();
+            }
+        }
     }
 
     writeGameViewHTML(newWindow, serializedConfig) {
