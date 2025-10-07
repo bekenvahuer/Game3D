@@ -1,253 +1,634 @@
 // 📁 src/systems/GameManager.js
+import * as THREE from 'three';
+import { Game } from '../game/Game.js';
+import { AssetLoader } from '../utils/AssetLoader.js';
+
 export class GameManager {
     constructor() {
-        this.score = 0;
-        this.lives = 3;
-        this.level = 1;
-        this.isPaused = false;
-        this.isGameOver = false;
-        this.gameTime = 0;
+        this.game = null;
+        this.assetLoader = new AssetLoader();
         
-        this.highScores = JSON.parse(localStorage.getItem('highScores') || '[]');
-        this.settings = JSON.parse(localStorage.getItem('gameSettings') || '{}');
-        
-        this.eventListeners = new Map();
-        
-        console.log('🎯 GameManager inicializado');
+        this.config = {
+            shadows: true,
+            lights: {
+                ambient: { color: 0x404040, intensity: 1.0 },
+                directional: { color: 0xfff4e6, intensity: 2.0, position: [15, 20, 10] },
+                hemisphere: { skyColor: 0x87CEEB, groundColor: 0x8B4513, intensity: 2.0 },
+                fill: { color: 0x4cc9f0, intensity: 0.3, position: [-10, 10, -5] }
+            },
+            camera: {
+                fov: 50, near: 0.1, far: 1000,
+                position: [-3.10, 9, 0.05], target: [10, 9, 9]
+            }
+        };
+
+        this.wheelConfig = {
+            rotationSpeed: 1.0,
+            wheelRadius: 4,
+            wheelHeight: 4
+        };
+
+        this.playerConfig = {
+            speed: 5.0,
+            baseHeight: 2.7,
+            movementRange: 0.75
+        };
+
+        this.playerMesh = null;
+        this.wheelMesh = null;
+        this.wheelModel = null;
+        this.lastTime = 0;
     }
 
-    // Sistema de puntuación
-    addScore(points, reason = '') {
-        if (this.isGameOver) return;
-        
-        this.score += points;
-        this.triggerEvent('scoreChanged', { score: this.score, points, reason });
-        
-        // Verificar si se pasa de nivel
-        const nextLevelThreshold = this.level * 1000;
-        if (this.score >= nextLevelThreshold) {
-            this.levelUp();
-        }
-        
-        console.log(`⭐ +${points} puntos! Total: ${this.score}`, reason ? `(${reason})` : '');
+    async initialize() {
+        console.log('🚀 Iniciando prueba de la plantilla Three.js...');
+
+        // Inicializar juego
+        this.game = new Game(this.config);
+        await this.game.init();
+
+        // Cargar modelo GLTF de la rueda
+        await this.loadHamsterWheelModel();
+
+        // Crear escena de prueba
+        this.createTestScene();
+
+        // Crear botón para nueva ventana
+        this.createNewWindowButton();
+
+        // Ocultar loading screen
+        this.hideLoadingScreen();
+
+        // Manejar resize
+        window.addEventListener('resize', () => this.game.onWindowResize());
+
+        // Iniciar game loop
+        this.startGameLoop();
+
+        // Configurar funciones globales
+        this.setupGlobalFunctions();
+
+        console.log('✅ Prueba lista! Usa "game" en la consola para controles');
     }
 
-    levelUp() {
-        this.level++;
-        this.triggerEvent('levelUp', { level: this.level });
-        console.log(`🎉 Nivel ${this.level} alcanzado!`);
+    async loadHamsterWheelModel() {
+        this.wheelModel = await this.assetLoader.loadGLTF('/assets/models/rueda-hamster.glb', 
+            (progress) => this.updateLoadingProgress(progress)
+        );
     }
 
-    // Sistema de vidas
-    loseLife() {
-        if (this.isGameOver) return;
+    createTestScene() {
+        this.createPlayer();
+        this.createHamsterWheel();
         
-        this.lives--;
-        this.triggerEvent('lifeLost', { lives: this.lives });
-        
-        if (this.lives <= 0) {
-            this.gameOver();
-        } else {
-            console.log(`💔 Vida perdida. Vidas restantes: ${this.lives}`);
-        }
+        console.log('🎮 Player de prueba creado (cubo rojo)');
+        console.log('🎡 Rueda de hamster creada');
     }
 
-    gainLife() {
-        this.lives++;
-        this.triggerEvent('lifeGained', { lives: this.lives });
-        console.log(`❤️ Vida ganada. Vidas totales: ${this.lives}`);
-    }
-
-    // Control del juego
-    pause() {
-        if (this.isGameOver) return;
-        
-        this.isPaused = true;
-        this.triggerEvent('gamePaused');
-        console.log('⏸️ Juego pausado');
-    }
-
-    resume() {
-        if (this.isGameOver) return;
-        
-        this.isPaused = false;
-        this.triggerEvent('gameResumed');
-        console.log('▶️ Juego reanudado');
-    }
-
-    togglePause() {
-        if (this.isPaused) {
-            this.resume();
-        } else {
-            this.pause();
-        }
-    }
-
-    gameOver() {
-        this.isGameOver = true;
-        this.isPaused = true;
-        
-        // Guardar high score
-        this.saveHighScore();
-        
-        this.triggerEvent('gameOver', { 
-            score: this.score, 
-            level: this.level,
-            time: this.gameTime 
+    createPlayer() {
+        const playerGeometry = new THREE.BoxGeometry(0.3, 1, 0.3);
+        const playerMaterial = new THREE.MeshStandardMaterial({
+            color: 0xff0000,
+            metalness: 0.3,
+            roughness: 0.7
         });
         
-        console.log(`💀 Game Over! Puntuación final: ${this.score}, Nivel: ${this.level}`);
+        this.playerMesh = new THREE.Mesh(playerGeometry, playerMaterial);
+        this.playerMesh.castShadow = true;
+        this.playerMesh.receiveShadow = true;
+        this.playerMesh.name = "Player";
+
+        this.playerMesh.position.set(-1, this.wheelConfig.wheelHeight + this.playerConfig.baseHeight, 0);
+        this.game.addObjectToScene(this.playerMesh);
     }
 
-    restart() {
-        this.score = 0;
-        this.lives = 3;
-        this.level = 1;
-        this.isPaused = false;
-        this.isGameOver = false;
-        this.gameTime = 0;
-        
-        this.triggerEvent('gameRestarted');
-        console.log('🔄 Juego reiniciado');
-    }
-
-    // Sistema de high scores
-    saveHighScore() {
-        const highScore = {
-            score: this.score,
-            level: this.level,
-            time: this.gameTime,
-            date: new Date().toISOString()
-        };
-        
-        this.highScores.push(highScore);
-        
-        // Ordenar por puntuación y mantener solo top 10
-        this.highScores.sort((a, b) => b.score - a.score);
-        this.highScores = this.highScores.slice(0, 10);
-        
-        // Guardar en localStorage
-        localStorage.setItem('highScores', JSON.stringify(this.highScores));
-        
-        console.log('🏆 High score guardado:', highScore);
-    }
-
-    getHighScores() {
-        return [...this.highScores];
-    }
-
-    // Sistema de configuración
-    saveSetting(key, value) {
-        this.settings[key] = value;
-        localStorage.setItem('gameSettings', JSON.stringify(this.settings));
-        this.triggerEvent('settingChanged', { key, value });
-    }
-
-    getSetting(key, defaultValue = null) {
-        return this.settings[key] !== undefined ? this.settings[key] : defaultValue;
-    }
-
-    // Sistema de eventos
-    on(event, callback) {
-        if (!this.eventListeners.has(event)) {
-            this.eventListeners.set(event, new Set());
-        }
-        this.eventListeners.get(event).add(callback);
-    }
-
-    off(event, callback) {
-        if (this.eventListeners.has(event)) {
-            this.eventListeners.get(event).delete(callback);
+    createHamsterWheel() {
+        if (this.wheelModel) {
+            this.createWheelFromGLTF();
+        } else {
+            this.createProceduralWheel();
         }
     }
 
-    triggerEvent(event, data = {}) {
-        if (this.eventListeners.has(event)) {
-            this.eventListeners.get(event).forEach(callback => {
-                try {
-                    callback({ ...data, event });
-                } catch (error) {
-                    console.error(`Error en event listener para ${event}:`, error);
+    createWheelFromGLTF() {
+        console.log('🎯 Usando modelo GLTF para la rueda');
+        
+        this.wheelMesh = this.wheelModel.scene.clone();
+        this.wheelMesh.name = "HamsterWheelGLTF";
+
+        this.wheelMesh.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+                if (child.material) {
+                    child.material.metalness = 0.2;
+                    child.material.roughness = 0.8;
                 }
+            }
+        });
+
+        const bbox = new THREE.Box3().setFromObject(this.wheelMesh);
+        const size = bbox.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const targetSize = 8;
+        const scale = targetSize / maxDim;
+        this.wheelMesh.scale.setScalar(scale);
+
+        this.wheelMesh.position.set(0, this.wheelConfig.wheelHeight, 0);
+        this.game.addObjectToScene(this.wheelMesh);
+    }
+
+    createProceduralWheel() {
+        console.log('🎯 Usando rueda procedural');
+        
+        const wheelGroup = new THREE.Group();
+        wheelGroup.name = "HamsterWheelProcedural";
+
+        const wheelGeometry = new THREE.TorusGeometry(this.wheelConfig.wheelRadius, 0.2, 16, 32);
+        const wheelMaterial = new THREE.MeshStandardMaterial({
+            color: 0x8B4513,
+            metalness: 0.2,
+            roughness: 0.8
+        });
+        
+        this.wheelMesh = new THREE.Mesh(wheelGeometry, wheelMaterial);
+        this.wheelMesh.castShadow = true;
+        this.wheelMesh.receiveShadow = true;
+
+        // Rayos de la rueda
+        const spokeGeometry = new THREE.CylinderGeometry(0.05, 0.05, this.wheelConfig.wheelRadius * 2, 8);
+        const spokeMaterial = new THREE.MeshStandardMaterial({ color: 0xD2691E });
+
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            const spoke = new THREE.Mesh(spokeGeometry, spokeMaterial);
+            spoke.rotation.z = angle;
+            spoke.castShadow = true;
+            this.wheelMesh.add(spoke);
+        }
+
+        // Plataformas para caminar
+        const platformGeometry = new THREE.BoxGeometry(0.8, 0.1, 0.8);
+        const platformMaterial = new THREE.MeshStandardMaterial({ color: 0x696969 });
+
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            const platform = new THREE.Mesh(platformGeometry, platformMaterial);
+            platform.rotation.z = angle;
+            platform.position.x = Math.cos(angle) * (this.wheelConfig.wheelRadius - 0.5);
+            platform.position.y = Math.sin(angle) * (this.wheelConfig.wheelRadius - 0.5);
+            platform.castShadow = true;
+            platform.receiveShadow = true;
+            this.wheelMesh.add(platform);
+        }
+
+        wheelGroup.add(this.wheelMesh);
+        wheelGroup.position.y = this.wheelConfig.wheelHeight;
+        this.wheelMesh = wheelGroup;
+
+        this.game.addObjectToScene(this.wheelMesh);
+    }
+
+    startGameLoop() {
+        this.lastTime = 0;
+        this.gameLoop();
+    }
+
+    gameLoop(currentTime = 0) {
+        requestAnimationFrame((time) => this.gameLoop(time));
+
+        const deltaTime = Math.min((currentTime - this.lastTime) / 1000, 0.1);
+        this.lastTime = currentTime;
+
+        this.update(deltaTime);
+    }
+
+    update(deltaTime) {
+        if (this.playerMesh && this.wheelMesh) {
+            this.updatePlayerMovement(deltaTime);
+            this.updateWheelRotation(deltaTime);
+        }
+    }
+
+    updatePlayerMovement(deltaTime) {
+        if (!this.playerMesh || !this.game.inputManager) return;
+
+        const movement = this.game.inputManager.getMovement();
+
+        // MOVIMIENTO FRONTAL/BACK (eje Z)
+        this.playerMesh.position.z += movement.x * this.playerConfig.speed * deltaTime;
+        this.playerMesh.position.z = THREE.MathUtils.clamp(
+            this.playerMesh.position.z,
+            -this.playerConfig.movementRange,
+            this.playerConfig.movementRange
+        );
+
+        // MOVIMIENTO VERTICAL (eje Y)
+        this.playerMesh.position.y += movement.y * this.playerConfig.speed * deltaTime;
+        const minHeight = this.wheelConfig.wheelHeight + 0.5;
+        const maxHeight = this.wheelConfig.wheelHeight + 3.0;
+        this.playerMesh.position.y = THREE.MathUtils.clamp(
+            this.playerMesh.position.y,
+            minHeight,
+            maxHeight
+        );
+
+        // Rotar player
+        if (movement.x !== 0) {
+            this.playerMesh.rotation.y = movement.x > 0 ? 0 : Math.PI;
+        }
+
+        // Debug ocasional
+        if ((movement.x !== 0 || movement.y !== 0) && Math.random() < 0.1) {
+            console.log('🎮 Player moviéndose:', {
+                x: this.playerMesh.position.x.toFixed(2),
+                y: this.playerMesh.position.y.toFixed(2),
+                z: this.playerMesh.position.z.toFixed(2),
+                frontal: movement.x.toFixed(2),
+                vertical: movement.y.toFixed(2)
             });
         }
     }
 
-    // Actualización del juego
-    update(deltaTime) {
-        if (this.isPaused || this.isGameOver) return;
-        
-        this.gameTime += deltaTime;
-        
-        // Evento cada 10 segundos
-        if (Math.floor(this.gameTime) % 10 === 0) {
-            this.triggerEvent('timeUpdate', { time: this.gameTime });
+    updateWheelRotation(deltaTime) {
+        if (!this.wheelMesh) return;
+
+        this.wheelMesh.rotation.z += this.wheelConfig.rotationSpeed * deltaTime;
+
+        if (Math.random() < 0.02) {
+            console.log('🎡 Rueda rotando - ángulo:', this.wheelMesh.rotation.z.toFixed(2));
         }
     }
 
-    // UI y estado
-    getGameState() {
-        return {
-            score: this.score,
-            lives: this.lives,
-            level: this.level,
-            isPaused: this.isPaused,
-            isGameOver: this.isGameOver,
-            gameTime: this.gameTime,
-            highScores: this.getHighScores()
+    createNewWindowButton() {
+        const button = document.createElement('button');
+        button.id = 'new-window-btn';
+        button.innerHTML = '🎮 Abrir Vista de Juego';
+        button.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-family: 'Arial', sans-serif;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1000;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        `;
+
+        button.addEventListener('mouseenter', () => {
+            button.style.transform = 'translateY(-2px)';
+            button.style.boxShadow = '0 6px 20px rgba(0,0,0,0.3)';
+        });
+
+        button.addEventListener('mouseleave', () => {
+            button.style.transform = 'translateY(0)';
+            button.style.boxShadow = '0 4px 15px rgba(0,0,0,0.2)';
+        });
+
+        button.addEventListener('click', () => this.openGameViewWindow());
+
+        document.body.appendChild(button);
+    }
+
+    openGameViewWindow() {
+        const gameViewConfig = {
+            shadows: true,
+            lights: {
+                ambient: { color: 0x222222, intensity: 0.6 },
+                directional: { color: 0xffd700, intensity: 2.5, position: [10, 15, 5] },
+                hemisphere: { skyColor: 0x001122, groundColor: 0x003300, intensity: 1.5 },
+                fill: { color: 0x0044ff, intensity: 0.5, position: [-5, 8, -3] }
+            },
+            camera: {
+                fov: 60, near: 0.1, far: 1000,
+                position: [-2, 8, 5], target: [0, 5, 0]
+            },
+            showUI: true
         };
+
+        const serializedConfig = encodeURIComponent(JSON.stringify(gameViewConfig));
+        
+        const newWindow = window.open('', '_blank',
+            'width=1200,height=800,left=100,top=100,menubar=no,toolbar=no,location=no,status=no'
+        );
+
+        if (!newWindow) {
+            alert('Por favor permite ventanas emergentes para esta función');
+            return;
+        }
+
+        this.writeGameViewHTML(newWindow, serializedConfig);
+        console.log('🪟 Nueva ventana de juego abierta');
     }
 
-    updateUI() {
-        // Actualizar elementos de UI si existen
-        const scoreElement = document.getElementById('score');
-        const livesElement = document.getElementById('lives');
-        const levelElement = document.getElementById('level');
-        const timeElement = document.getElementById('game-time');
+    writeGameViewHTML(newWindow, serializedConfig) {
+        newWindow.document.write(this.generateGameViewHTML(serializedConfig));
+        newWindow.document.close();
+    }
 
-        if (scoreElement) scoreElement.textContent = this.score;
-        if (livesElement) livesElement.textContent = this.lives;
-        if (levelElement) levelElement.textContent = this.level;
-        if (timeElement) {
-            timeElement.textContent = Math.floor(this.gameTime) + 's';
-        }
-
-        // Mostrar/ocultar elementos según estado
-        const pauseScreen = document.getElementById('pause-screen');
-        const gameOverScreen = document.getElementById('game-over-screen');
-
-        if (pauseScreen) {
-            pauseScreen.style.display = this.isPaused && !this.isGameOver ? 'block' : 'none';
-        }
-        if (gameOverScreen) {
-            gameOverScreen.style.display = this.isGameOver ? 'block' : 'none';
-            
-            if (this.isGameOver) {
-                const finalScoreElement = document.getElementById('final-score');
-                if (finalScoreElement) {
-                    finalScoreElement.textContent = this.score;
+    generateGameViewHTML(serializedConfig) {
+        return `<!DOCTYPE html>
+        <html lang="es">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>🎮 Vista de Juego - Hamster Wheel</title>
+            <style>
+                * { margin: 0; padding: 0; box-sizing: border-box; }
+                body { 
+                    font-family: 'Arial', sans-serif; 
+                    background: #0a0a0a;
+                    overflow: hidden;
+                    color: white;
                 }
-            }
+                
+                #game-container {
+                    position: relative;
+                    width: 100vw;
+                    height: 100vh;
+                }
+                
+                #ui-overlay {
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    pointer-events: none;
+                    z-index: 10;
+                }
+                
+                .game-ui {
+                    position: absolute;
+                    background: rgba(0, 0, 0, 0.7);
+                    border: 2px solid #00ff88;
+                    border-radius: 10px;
+                    padding: 15px;
+                    backdrop-filter: blur(10px);
+                }
+                
+                #score-panel {
+                    top: 20px;
+                    left: 20px;
+                    min-width: 200px;
+                }
+                
+                #stats-panel {
+                    top: 20px;
+                    right: 20px;
+                    min-width: 180px;
+                }
+                
+                #powerups-panel {
+                    bottom: 20px;
+                    left: 20px;
+                    min-width: 220px;
+                }
+                
+                .ui-title {
+                    color: #00ff88;
+                    font-size: 14px;
+                    margin-bottom: 8px;
+                    font-weight: bold;
+                }
+                
+                .ui-value {
+                    font-size: 18px;
+                    font-weight: bold;
+                    margin: 5px 0;
+                }
+                
+                .powerup-item {
+                    display: flex;
+                    align-items: center;
+                    margin: 5px 0;
+                    font-size: 12px;
+                }
+                
+                .powerup-icon {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 50%;
+                    margin-right: 8px;
+                }
+                
+                .speed-boost { background: #ff4444; }
+                .time-freeze { background: #4444ff; }
+                .double-points { background: #ffff44; }
+                
+                #loading-screen {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: #0a0a0a;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    align-items: center;
+                    z-index: 1000;
+                    font-family: 'Arial', sans-serif;
+                }
+                
+                .loading-spinner {
+                    width: 50px;
+                    height: 50px;
+                    border: 5px solid #333;
+                    border-top: 5px solid #00ff88;
+                    border-radius: 50%;
+                    animation: spin 1s linear infinite;
+                    margin-bottom: 20px;
+                }
+                
+                @keyframes spin {
+                    0% { transform: rotate(0deg); }
+                    100% { transform: rotate(360deg); }
+                }
+                
+                .loading-text {
+                    color: #00ff88;
+                    font-size: 18px;
+                    font-weight: bold;
+                }
+            </style>
+        </head>
+        <body>
+            <div id="loading-screen">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">Cargando Vista de Juego...</div>
+            </div>
+            
+            <div id="game-container"></div>
+            
+            <div id="ui-overlay">
+                <div id="score-panel" class="game-ui">
+                    <div class="ui-title">PUNTAJE</div>
+                    <div class="ui-value" id="score-value">0</div>
+                    <div class="ui-title">MÁXIMO</div>
+                    <div class="ui-value" id="high-score-value">0</div>
+                </div>
+                
+                <div id="stats-panel" class="game-ui">
+                    <div class="ui-title">ESTADÍSTICAS</div>
+                    <div>Vidas: <span id="lives-value">3</span></div>
+                    <div>Nivel: <span id="level-value">1</span></div>
+                    <div>Velocidad: <span id="speed-value">1.0x</span></div>
+                </div>
+                
+                <div id="powerups-panel" class="game-ui">
+                    <div class="ui-title">POWER-UPS ACTIVOS</div>
+                    <div id="powerups-list">
+                        <div class="powerup-item">
+                            <div class="powerup-icon speed-boost"></div>
+                            <span>Velocidad ++</span>
+                        </div>
+                        <div class="powerup-item">
+                            <div class="powerup-icon double-points"></div>
+                            <span>Puntos Dobles</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <script type="module">
+                const script = document.createElement('script');
+                script.type = 'importmap';
+                script.textContent = JSON.stringify({
+                    "imports": {
+                        "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
+                        "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+                    }
+                });
+                document.head.appendChild(script);
+
+                setTimeout(async () => {
+                    try {
+                        const configParam = '${serializedConfig}';
+                        const gameConfig = JSON.parse(decodeURIComponent(configParam));
+                        
+                        console.log('🎮 Vista de juego iniciada con configuración:', gameConfig);
+                        
+                        setTimeout(() => {
+                            const loadingScreen = document.getElementById('loading-screen');
+                            if (loadingScreen) {
+                                loadingScreen.style.opacity = '0';
+                                setTimeout(() => {
+                                    loadingScreen.style.display = 'none';
+                                }, 500);
+                            }
+                        }, 2000);
+                        
+                    } catch (error) {
+                        console.error('❌ Error iniciando vista de juego:', error);
+                        document.getElementById('loading-screen').innerHTML = 
+                            '<div style="color: #ff4444;">Error cargando el juego</div>';
+                    }
+                }, 100);
+            </script>
+        </body>
+        </html>`;
+    }
+
+    hideLoadingScreen() {
+        const loadingScreen = document.getElementById('loading-screen');
+        const ui = document.getElementById('ui');
+
+        if (loadingScreen) {
+            loadingScreen.style.opacity = '0';
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+                if (ui) ui.classList.remove('ui-hidden');
+            }, 500);
         }
     }
 
-    // Utilidades
-    formatTime(seconds) {
-        const mins = Math.floor(seconds / 60);
-        const secs = Math.floor(seconds % 60);
-        return `${mins}:${secs.toString().padStart(2, '0')}`;
+    updateLoadingProgress(percent) {
+        const progressBar = document.querySelector('.progress');
+        const loadingText = document.querySelector('.loading-text');
+
+        if (progressBar) progressBar.style.width = `${percent}%`;
+        if (loadingText) loadingText.textContent = `${percent}%`;
     }
 
-    // Debug
-    debugAddResources() {
-        this.addScore(1000, 'DEBUG');
-        this.gainLife();
-        this.levelUp();
-        console.log('🔧 Recursos de debug agregados');
+    setupGlobalFunctions() {
+        // Funciones para debugging desde consola
+        window.captureCameraPosition = () => this.captureCameraPosition();
+        window.setCameraPosition = (x, y, z, targetX, targetY, targetZ) => 
+            this.setCameraPosition(x, y, z, targetX, targetY, targetZ);
+        
+        // Acceso a instancias para debugging
+        window.game = this.game;
+        window.player = this.playerMesh;
+        window.wheel = this.wheelMesh;
+        window.wheelConfig = this.wheelConfig;
+        
+        // Funciones de control de rueda
+        window.setWheelSpeed = (speed) => this.setWheelSpeed(speed);
+        window.stopWheel = () => this.stopWheel();
+        window.startWheel = (speed = 1.0) => this.startWheel(speed);
     }
 
-    // Limpieza
-    dispose() {
-        this.eventListeners.clear();
+    // Funciones de control de rueda
+    setWheelSpeed(speed) {
+        this.wheelConfig.rotationSpeed = speed;
+        console.log('⚙️  Velocidad de rueda cambiada a:', speed, 'rad/seg');
+    }
+
+    stopWheel() {
+        this.setWheelSpeed(0);
+    }
+
+    startWheel(speed = 1.0) {
+        this.setWheelSpeed(speed);
+    }
+
+    // Funciones de cámara
+    captureCameraPosition() {
+        const camera = this.game.sceneManager.currentCamera;
+        const controls = this.game.sceneManager.controls;
+
+        const cameraPos = camera.position.clone();
+        const cameraTarget = controls.target.clone();
+
+        console.log('🎯 POSICIÓN CÁMARA CAPTURADA:');
+        console.log('📍 Posición:', { x: cameraPos.x.toFixed(2), y: cameraPos.y.toFixed(2), z: cameraPos.z.toFixed(2) });
+        console.log('🎯 Target:', { x: cameraTarget.x.toFixed(2), y: cameraTarget.y.toFixed(2), z: cameraTarget.z.toFixed(2) });
+
+        const configCode = `camera: {
+    position: [${cameraPos.x.toFixed(2)}, ${cameraPos.y.toFixed(2)}, ${cameraPos.z.toFixed(2)}],
+    target: [${cameraTarget.x.toFixed(2)}, ${cameraTarget.y.toFixed(2)}, ${cameraTarget.z.toFixed(2)}]
+}`;
+
+        try {
+            navigator.clipboard.writeText(configCode).then(() => {
+                console.log('📋 Configuración copiada al portapapeles!');
+            });
+        } catch (error) {
+            console.log('📋 Copia manualmente este código:');
+        }
+
+        console.log('💾 Código para configurar:');
+        console.log(configCode);
+
+        return { position: cameraPos, target: cameraTarget };
+    }
+
+    setCameraPosition(x, y, z, targetX, targetY, targetZ) {
+        const camera = this.game.sceneManager.currentCamera;
+        const controls = this.game.sceneManager.controls;
+
+        camera.position.set(x, y, z);
+        controls.target.set(targetX, targetY, targetZ);
+        controls.update();
+
+        console.log('📷 Cámara reposicionada');
     }
 }

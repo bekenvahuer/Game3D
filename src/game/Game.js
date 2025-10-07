@@ -4,7 +4,6 @@ import { SceneManager } from './SceneManager.js';
 import { InputManager } from '../systems/InputManager.js';
 import { AssetLoader } from '../utils/AssetLoader.js';
 
-
 export class Game {
     constructor(config = {}) {
         // Configuración ajustable
@@ -40,7 +39,7 @@ export class Game {
         // Sistemas core
         this.sceneManager = new SceneManager(this);
         this.inputManager = new InputManager();
-        this.assetLoader = new AssetLoader();
+        this.assetLoader = new AssetLoader(); // AssetLoader ya está inicializado en el constructor
 
         // Estado del juego
         this.isRunning = false;
@@ -59,8 +58,7 @@ export class Game {
             // Inicializar renderer
             this.setupRenderer();
 
-            // Inicializar sistemas
-            await this.assetLoader.init();
+            // Inicializar sistemas (AssetLoader no necesita init())
             this.inputManager.init();
 
             // Crear escena inicial
@@ -76,6 +74,7 @@ export class Game {
 
         } catch (error) {
             console.error('❌ Error inicializando juego:', error);
+            throw error; // Propagar el error para manejarlo en GameManager
         }
     }
 
@@ -99,6 +98,7 @@ export class Game {
             console.error('❌ Error inicializando sistemas de juego:', error);
         }
     }
+
     setupRenderer() {
         // Crear renderer con configuración
         this.renderer = new THREE.WebGLRenderer({
