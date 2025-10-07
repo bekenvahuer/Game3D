@@ -7,7 +7,7 @@ export class GameManager {
     constructor() {
         this.game = null;
         this.assetLoader = new AssetLoader();
-        
+
         this.config = {
             shadows: true,
             lights: {
@@ -41,46 +41,59 @@ export class GameManager {
     }
 
     async initialize() {
-        console.log('🚀 Iniciando prueba de la plantilla Three.js...');
+        try {
+            console.log('🚀 Iniciando prueba de la plantilla Three.js...');
 
-        // Inicializar juego
-        this.game = new Game(this.config);
-        await this.game.init();
+            // Inicializar juego
+            this.game = new Game(this.config);
+            await this.game.init();
 
-        // Cargar modelo GLTF de la rueda
-        await this.loadHamsterWheelModel();
+            // Cargar modelo GLTF de la rueda
+            await this.loadHamsterWheelModel();
 
-        // Crear escena de prueba
-        this.createTestScene();
+            // Crear escena de prueba
+            this.createTestScene();
 
-        // Crear botón para nueva ventana
-        this.createNewWindowButton();
+            // Crear botón para nueva ventana
+            this.createNewWindowButton();
 
-        // Ocultar loading screen
-        this.hideLoadingScreen();
+            // Ocultar loading screen
+            this.hideLoadingScreen();
 
-        // Manejar resize
-        window.addEventListener('resize', () => this.game.onWindowResize());
+            // Manejar resize
+            window.addEventListener('resize', () => this.game.onWindowResize());
 
-        // Iniciar game loop
-        this.startGameLoop();
+            // Iniciar game loop
+            this.startGameLoop();
 
-        // Configurar funciones globales
-        this.setupGlobalFunctions();
+            // Configurar funciones globales
+            this.setupGlobalFunctions();
 
-        console.log('✅ Prueba lista! Usa "game" en la consola para controles');
+            console.log('✅ Prueba lista! Usa "game" en la consola para controles');
+
+        } catch (error) {
+            console.error('❌ Error en GameManager.initialize:', error);
+            this.hideLoadingScreen();
+            throw error;
+        }
     }
 
     async loadHamsterWheelModel() {
-        this.wheelModel = await this.assetLoader.loadGLTF('/assets/models/rueda-hamster.glb', 
-            (progress) => this.updateLoadingProgress(progress)
-        );
+        try {
+            this.wheelModel = await this.assetLoader.loadGLTF('/assets/models/rueda-hamster.glb',
+                (progress) => this.updateLoadingProgress(progress)
+            );
+        } catch (error) {
+            console.error('❌ Error cargando modelo de rueda:', error);
+            this.wheelModel = null;
+        }
     }
 
+    // ... el resto del código de GameManager se mantiene igual ...
     createTestScene() {
         this.createPlayer();
         this.createHamsterWheel();
-        
+
         console.log('🎮 Player de prueba creado (cubo rojo)');
         console.log('🎡 Rueda de hamster creada');
     }
@@ -92,7 +105,7 @@ export class GameManager {
             metalness: 0.3,
             roughness: 0.7
         });
-        
+
         this.playerMesh = new THREE.Mesh(playerGeometry, playerMaterial);
         this.playerMesh.castShadow = true;
         this.playerMesh.receiveShadow = true;
@@ -112,7 +125,7 @@ export class GameManager {
 
     createWheelFromGLTF() {
         console.log('🎯 Usando modelo GLTF para la rueda');
-        
+
         this.wheelMesh = this.wheelModel.scene.clone();
         this.wheelMesh.name = "HamsterWheelGLTF";
 
@@ -140,7 +153,7 @@ export class GameManager {
 
     createProceduralWheel() {
         console.log('🎯 Usando rueda procedural');
-        
+
         const wheelGroup = new THREE.Group();
         wheelGroup.name = "HamsterWheelProcedural";
 
@@ -150,7 +163,7 @@ export class GameManager {
             metalness: 0.2,
             roughness: 0.8
         });
-        
+
         this.wheelMesh = new THREE.Mesh(wheelGeometry, wheelMaterial);
         this.wheelMesh.castShadow = true;
         this.wheelMesh.receiveShadow = true;
@@ -314,7 +327,7 @@ export class GameManager {
         };
 
         const serializedConfig = encodeURIComponent(JSON.stringify(gameViewConfig));
-        
+
         const newWindow = window.open('', '_blank',
             'width=1200,height=800,left=100,top=100,menubar=no,toolbar=no,location=no,status=no'
         );
@@ -561,15 +574,15 @@ export class GameManager {
     setupGlobalFunctions() {
         // Funciones para debugging desde consola
         window.captureCameraPosition = () => this.captureCameraPosition();
-        window.setCameraPosition = (x, y, z, targetX, targetY, targetZ) => 
+        window.setCameraPosition = (x, y, z, targetX, targetY, targetZ) =>
             this.setCameraPosition(x, y, z, targetX, targetY, targetZ);
-        
+
         // Acceso a instancias para debugging
         window.game = this.game;
         window.player = this.playerMesh;
         window.wheel = this.wheelMesh;
         window.wheelConfig = this.wheelConfig;
-        
+
         // Funciones de control de rueda
         window.setWheelSpeed = (speed) => this.setWheelSpeed(speed);
         window.stopWheel = () => this.stopWheel();
