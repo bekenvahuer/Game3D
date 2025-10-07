@@ -478,6 +478,350 @@ function startWheel(speed = 1.0) {
     console.log('▶️  Rueda girando a:', speed, 'rad/seg');
 }
 
+// 📁 src/main.js (agregar al final del archivo)
+
+// Función para crear el botón de nueva pestaña
+function createNewWindowButton() {
+    const button = document.createElement('button');
+    button.id = 'new-window-btn';
+    button.innerHTML = '🎮 Abrir Vista de Juego';
+    button.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 12px 20px;
+        background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 25px;
+        font-family: 'Arial', sans-serif;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        z-index: 1000;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        transition: all 0.3s ease;
+    `;
+
+    button.addEventListener('mouseenter', () => {
+        button.style.transform = 'translateY(-2px)';
+        button.style.boxShadow = '0 6px 20px rgba(0,0,0,0.3)';
+    });
+
+    button.addEventListener('mouseleave', () => {
+        button.style.transform = 'translateY(0)';
+        button.style.boxShadow = '0 4px 15px rgba(0,0,0,0.2)';
+    });
+
+    button.addEventListener('click', openGameViewWindow);
+
+    document.body.appendChild(button);
+}
+
+// Función para abrir la nueva ventana con configuración de juego
+function openGameViewWindow() {
+    // Configuración específica para la vista de juego
+    const gameViewConfig = {
+        shadows: true,
+        lights: {
+            ambient: {
+                color: 0x222222,
+                intensity: 0.6
+            },
+            directional: {
+                color: 0xffd700, // Dorado para efecto más dramático
+                intensity: 2.5,
+                position: [10, 15, 5]
+            },
+            hemisphere: {
+                skyColor: 0x001122,    // Azul oscuro nocturno
+                groundColor: 0x003300, // Verde oscuro
+                intensity: 1.5
+            },
+            fill: {
+                color: 0x0044ff,       // Azul brillante
+                intensity: 0.5,
+                position: [-5, 8, -3]
+            }
+        },
+        camera: {
+            fov: 60,
+            near: 0.1,
+            far: 1000,
+            position: [-2, 8, 5], // Vista más cercana y elevada
+            target: [0, 5, 0]
+        },
+        showUI: true // Flag para mostrar interfaz de juego
+    };
+
+    // Serializar la configuración para pasarla a la nueva ventana
+    const serializedConfig = encodeURIComponent(JSON.stringify(gameViewConfig));
+
+    // Abrir nueva ventana
+    const newWindow = window.open('', '_blank',
+        'width=1200,height=800,left=100,top=100,menubar=no,toolbar=no,location=no,status=no'
+    );
+
+    if (!newWindow) {
+        alert('Por favor permite ventanas emergentes para esta función');
+        return;
+    }
+
+    // Escribir el contenido HTML completo en la nueva ventana
+    newWindow.document.write(`
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>🎮 Vista de Juego - Hamster Wheel</title>
+            <style>
+                * { margin: 0; padding: 0; box-sizing: border-box; }
+                body { 
+                    font-family: 'Arial', sans-serif; 
+                    background: #0a0a0a;
+                    overflow: hidden;
+                    color: white;
+                }
+                
+                #game-container {
+                    position: relative;
+                    width: 100vw;
+                    height: 100vh;
+                }
+                
+                #ui-overlay {
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    pointer-events: none;
+                    z-index: 10;
+                }
+                
+                .game-ui {
+                    position: absolute;
+                    background: rgba(0, 0, 0, 0.7);
+                    border: 2px solid #00ff88;
+                    border-radius: 10px;
+                    padding: 15px;
+                    backdrop-filter: blur(10px);
+                }
+                
+                #score-panel {
+                    top: 20px;
+                    left: 20px;
+                    min-width: 200px;
+                }
+                
+                #stats-panel {
+                    top: 20px;
+                    right: 20px;
+                    min-width: 180px;
+                }
+                
+                #powerups-panel {
+                    bottom: 20px;
+                    left: 20px;
+                    min-width: 220px;
+                }
+                
+                .ui-title {
+                    color: #00ff88;
+                    font-size: 14px;
+                    margin-bottom: 8px;
+                    font-weight: bold;
+                }
+                
+                .ui-value {
+                    font-size: 18px;
+                    font-weight: bold;
+                    margin: 5px 0;
+                }
+                
+                .powerup-item {
+                    display: flex;
+                    align-items: center;
+                    margin: 5px 0;
+                    font-size: 12px;
+                }
+                
+                .powerup-icon {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 50%;
+                    margin-right: 8px;
+                }
+                
+                .speed-boost { background: #ff4444; }
+                .time-freeze { background: #4444ff; }
+                .double-points { background: #ffff44; }
+                
+                #loading-screen {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: #0a0a0a;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    align-items: center;
+                    z-index: 1000;
+                    font-family: 'Arial', sans-serif;
+                }
+                
+                .loading-spinner {
+                    width: 50px;
+                    height: 50px;
+                    border: 5px solid #333;
+                    border-top: 5px solid #00ff88;
+                    border-radius: 50%;
+                    animation: spin 1s linear infinite;
+                    margin-bottom: 20px;
+                }
+                
+                @keyframes spin {
+                    0% { transform: rotate(0deg); }
+                    100% { transform: rotate(360deg); }
+                }
+                
+                .loading-text {
+                    color: #00ff88;
+                    font-size: 18px;
+                    font-weight: bold;
+                }
+            </style>
+        </head>
+        <body>
+            <div id="loading-screen">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">Cargando Vista de Juego...</div>
+            </div>
+            
+            <div id="game-container"></div>
+            
+            <div id="ui-overlay">
+                <div id="score-panel" class="game-ui">
+                    <div class="ui-title">PUNTAJE</div>
+                    <div class="ui-value" id="score-value">0</div>
+                    <div class="ui-title">MÁXIMO</div>
+                    <div class="ui-value" id="high-score-value">0</div>
+                </div>
+                
+                <div id="stats-panel" class="game-ui">
+                    <div class="ui-title">ESTADÍSTICAS</div>
+                    <div>Vidas: <span id="lives-value">3</span></div>
+                    <div>Nivel: <span id="level-value">1</span></div>
+                    <div>Velocidad: <span id="speed-value">1.0x</span></div>
+                </div>
+                
+                <div id="powerups-panel" class="game-ui">
+                    <div class="ui-title">POWER-UPS ACTIVOS</div>
+                    <div id="powerups-list">
+                        <div class="powerup-item">
+                            <div class="powerup-icon speed-boost"></div>
+                            <span>Velocidad ++</span>
+                        </div>
+                        <div class="powerup-item">
+                            <div class="powerup-icon double-points"></div>
+                            <span>Puntos Dobles</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <script type="module">
+                // Importar módulos desde el origen principal
+                const script = document.createElement('script');
+                script.type = 'importmap';
+                script.textContent = JSON.stringify({
+                    "imports": {
+                        "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
+                        "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+                    }
+                });
+                document.head.appendChild(script);
+
+                // Esperar a que el import map esté listo
+                setTimeout(async () => {
+                    try {
+                        // Obtener la configuración pasada desde la ventana principal
+                        const urlParams = new URLSearchParams(window.location.search);
+                        const configParam = '${serializedConfig}';
+                        const gameConfig = JSON.parse(decodeURIComponent(configParam));
+                        
+                        // Aquí iría el código para inicializar el juego en la nueva ventana
+                        // usando la configuración específica gameConfig
+                        
+                        console.log('🎮 Vista de juego iniciada con configuración:', gameConfig);
+                        
+                        // Simular carga completada
+                        setTimeout(() => {
+                            const loadingScreen = document.getElementById('loading-screen');
+                            if (loadingScreen) {
+                                loadingScreen.style.opacity = '0';
+                                setTimeout(() => {
+                                    loadingScreen.style.display = 'none';
+                                }, 500);
+                            }
+                        }, 2000);
+                        
+                    } catch (error) {
+                        console.error('❌ Error iniciando vista de juego:', error);
+                        document.getElementById('loading-screen').innerHTML = 
+                            '<div style="color: #ff4444;">Error cargando el juego</div>';
+                    }
+                }, 100);
+            </script>
+        </body>
+        </html>
+    `);
+
+    newWindow.document.close();
+
+    console.log('🪟 Nueva ventana de juego abierta');
+}
+
+// Modificar el DOMContentLoaded para incluir el botón
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        console.log('🚀 Iniciando prueba de la plantilla Three.js...');
+
+        // Inicializar juego
+        gameInstance = new Game(gameConfig);
+        await gameInstance.init();
+
+        // Cargar modelo GLTF de la rueda
+        await loadHamsterWheelModel();
+
+        // Crear prueba del player y rueda
+        createTestScene(gameInstance);
+
+        // Crear botón para nueva ventana
+        createNewWindowButton();
+
+        // Ocultar loading screen
+        hideLoadingScreen();
+
+        // Manejar resize
+        window.addEventListener('resize', () => gameInstance.onWindowResize());
+
+        // Iniciar nuestro propio game loop para el movimiento
+        startCustomGameLoop();
+
+        console.log('✅ Prueba lista! Usa "game" en la consola para controles');
+        console.log('🎮 Controles: A/D o Flechas para mover al player lateralmente');
+        console.log('🪟 Botón "Abrir Vista de Juego" disponible en esquina superior derecha');
+
+    } catch (error) {
+        console.error('❌ Error en la prueba:', error);
+        hideLoadingScreen();
+    }
+});
+
 // Hacer variables globales para debugging y control
 window.game = gameInstance;
 window.player = playerMesh;
