@@ -452,12 +452,27 @@ export class GameManager {
     updateWheelRotation(deltaTime) {
         if (!this.wheelMesh) return;
 
+        // 🔁 Leer velocidad de rotación desde LocalStorage
+        const storedConfig = localStorage.getItem('gameplayConfig');
+        if (storedConfig) {
+            try {
+                const parsed = JSON.parse(storedConfig);
+                if (parsed.wheel && parsed.wheel.rotationSpeed !== undefined) {
+                    this.wheelConfig.rotationSpeed = parsed.wheel.rotationSpeed;
+                }
+            } catch (err) {
+                console.warn('⚠️ Error al leer configuración de rueda:', err);
+            }
+        }
+
+        // 🔄 Aplicar rotación
         this.wheelMesh.rotation.z += this.wheelConfig.rotationSpeed * deltaTime;
 
         if (Math.random() < 0.02) {
             console.log('🎡 Rueda rotando - ángulo:', this.wheelMesh.rotation.z.toFixed(2));
         }
     }
+
 
     openGameplayWindow() {
         console.log('🪟 Abriendo ventana Gameplay...');
