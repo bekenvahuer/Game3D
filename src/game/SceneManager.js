@@ -22,7 +22,51 @@ export class SceneManager {
         // Crear nueva escena
         const scene = new THREE.Scene();
         scene.name = sceneName;
-        scene.background = new THREE.Color(0x1a1a2e);
+
+        // ✅ DETECTAR MODO GAMEPLAY Y LEER CONFIGURACIÓN GUARDADA
+        const urlParams = new URLSearchParams(window.location.search);
+        const isGameplay = urlParams.get('gameplay') === 'true';
+        const configString = urlParams.get('config');
+
+        // 1️⃣ Leer configuración guardada en localStorage
+        let savedConfig = null;
+        try {
+            const saved = localStorage.getItem('gameplayConfig');
+            if (saved) {
+                savedConfig = JSON.parse(saved);
+                console.log('💾 Configuración local encontrada:', savedConfig);
+            }
+        } catch (e) {
+            console.warn('⚠️ No se pudo leer gameplayConfig del almacenamiento local:', e);
+        }
+
+        // 2️⃣ Si es modo gameplay y hay config en la URL, usarla como base
+        let gameplayConfig = {};
+        if (isGameplay && configString) {
+            gameplayConfig = JSON.parse(decodeURIComponent(configString));
+            console.log('🎮 Configuración de gameplay cargada desde URL:', gameplayConfig);
+        }
+
+        // 3️⃣ Determinar color de fondo en orden de prioridad:
+        //    1. Valor guardado en localStorage
+        //    2. Valor en config de la URL
+        //    3. Valor por defecto
+        const bgColor =
+            savedConfig?.environment?.backgroundColor ??
+            gameplayConfig?.environment?.backgroundColor ??
+            0x1a1a2e;
+
+        // Aplicar color de fondo
+        scene.background = new THREE.Color(bgColor);
+
+        // Log amigable según contexto
+        if (savedConfig?.environment?.backgroundColor) {
+            console.log(`💾 Fondo restaurado desde almacenamiento local: ${bgColor}`);
+        } else if (isGameplay && configString) {
+            console.log(`🎮 Modo Gameplay - Fondo configurado: ${bgColor}`);
+        } else {
+            console.log('🏠 Modo Principal - Fondo original');
+        }
 
         // Configurar cámara
         const camera = this.setupCamera();
@@ -44,6 +88,7 @@ export class SceneManager {
 
         return { scene, camera };
     }
+
 
     setupCamera() {
         const config = this.config.camera;
@@ -72,25 +117,36 @@ export class SceneManager {
     }
 
     setupLights(scene) {
-        const config = this.config.lights;
+        // ✅ DETECTAR CONFIGURACIÓN DE GAMEPLAY
+        const urlParams = new URLSearchParams(window.location.search);
+        const isGameplay = urlParams.get('gameplay') === 'true';
+        const configString = urlParams.get('config');
+
+        let lightsConfig = this.config.lights;
+
+        if (isGameplay && configString) {
+            const gameplayConfig = JSON.parse(decodeURIComponent(configString));
+            lightsConfig = gameplayConfig.lights || this.config.lights;
+            console.log('🎮 Usando configuración de luces para gameplay');
+        }
 
         // Luz ambiental
-        if (config.ambient) {
+        if (lightsConfig.ambient) {
             const ambientLight = new THREE.AmbientLight(
-                config.ambient.color,
-                config.ambient.intensity
+                lightsConfig.ambient.color,
+                lightsConfig.ambient.intensity
             );
             scene.add(ambientLight);
             this.lights.set('ambient', ambientLight);
         }
 
         // Luz direccional (sol)
-        if (config.directional) {
+        if (lightsConfig.directional) {
             const directionalLight = new THREE.DirectionalLight(
-                config.directional.color,
-                config.directional.intensity
+                lightsConfig.directional.color,
+                lightsConfig.directional.intensity
             );
-            directionalLight.position.set(...config.directional.position);
+            directionalLight.position.set(...lightsConfig.directional.position);
             directionalLight.castShadow = this.config.shadows;
 
             if (this.config.shadows) {
@@ -102,11 +158,11 @@ export class SceneManager {
         }
 
         // Luz hemisférica (cielo/suelo)
-        if (config.hemisphere) {
+        if (lightsConfig.hemisphere) {
             const hemisphereLight = new THREE.HemisphereLight(
-                config.hemisphere.skyColor,
-                config.hemisphere.groundColor,
-                config.hemisphere.intensity
+                lightsConfig.hemisphere.skyColor,
+                lightsConfig.hemisphere.groundColor,
+                lightsConfig.hemisphere.intensity
             );
             scene.add(hemisphereLight);
             this.lights.set('hemisphere', hemisphereLight);
@@ -158,7 +214,7 @@ export class SceneManager {
         // Crear nueva escena con configuración específica
         const scene = new THREE.Scene();
         scene.name = sceneName;
-        scene.background = new THREE.Color(0x001122); // Fondo azul oscuro
+        scene.background = new THREE.Color(0xceb6f5); // Fondo azul oscuro
 
         // Configurar cámara con valores de game view
         const camera = this.setupGameViewCamera(config);
@@ -336,6 +392,35 @@ export class SceneManager {
             console.log(`🎯 Target de cámara movido a: [${x}, ${y}, ${z}]`);
         }
     }
+
+    // Permitir cambiar el color de fondo y guardar en localStorage
+    setBackgroundColor(color) {
+        if (!this.currentScene) {
+            console.warn('⚠️ No hay escena activa para cambiar el color de fondo.');
+            return;
+        }
+
+        // Aplicar color a la escena actual
+        this.currentScene.background = new THREE.Color(color);
+        console.log(`🎨 Fondo cambiado dinámicamente a: ${color}`);
+
+        // Leer configuración actual del almacenamiento local (si existe)
+        let config = {};
+        try {
+            const stored = localStorage.getItem('gameplayConfig');
+            if (stored) config = JSON.parse(stored);
+        } catch (e) {
+            console.warn('⚠️ No se pudo leer gameplayConfig existente:', e);
+        }
+
+        // Actualizar y guardar nuevo color
+        config.environment = config.environment || {};
+        config.environment.backgroundColor = color;
+
+        localStorage.setItem('gameplayConfig', JSON.stringify(config));
+        console.log('💾 Configuración guardada en localStorage');
+    }
+
 
     // Cleanup
     dispose() {

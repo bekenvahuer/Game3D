@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Constructor de Juego</title>
+    <link rel="stylesheet" href="https://unpkg.com/reactflow/dist/style.css" />
+    <style>
+        html,
+        body,
+        #root {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            background: #202020;
+            font-family: Arial, sans-serif;
+        }
+
+        .set-bg-color-node {
+            background: #2d3748;
+            border: 2px solid #4a5568;
+            border-radius: 8px;
+            padding: 12px;
+            min-width: 220px;
+            color: white;
+        }
+
+        .color-value-node {
+            background: #1a202c;
+            border: 2px solid #4a5568;
+            border-radius: 8px;
+            padding: 12px;
+            min-width: 120px;
+            color: white;
+        }
+
+        .set-bg-color-node h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #63b3ed;
+        }
+
+        .color-value-node h3 {
+            margin: 0 0 8px 0;
+            font-size: 12px;
+            color: #68d391;
+        }
+
+        .color-preview {
+            width: 100%;
+            height: 30px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            border: 1px solid #4a5568;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .color-input {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #4a5568;
+            border-radius: 4px;
+            background: #1a202c;
+            color: white;
+            font-size: 12px;
+            font-family: monospace;
+        }
+
+        .color-input:focus {
+            outline: none;
+            border-color: #63b3ed;
+        }
+
+        .code-snippet {
+            background: #1a202c;
+            padding: 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            color: #cbd5e0;
+            margin: 8px 0;
+            border: 1px solid #4a5568;
+        }
+
+        .add-buttons {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+
+        .add-button {
+            padding: 10px 15px;
+            background: #4299e1;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .add-button.color-value {
+            background: #38a169;
+        }
+
+        .add-button:hover {
+            opacity: 0.9;
+        }
+
+        .react-flow__handle {
+            width: 8px;
+            height: 8px;
+            background: #4299e1;
+            border: 2px solid white;
+        }
+
+        .react-flow__handle-top {
+            top: -4px;
+        }
+
+        .react-flow__handle-bottom {
+            bottom: -4px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="module">
+        import React from "https://esm.sh/react";
+        import ReactDOM from "https://esm.sh/react-dom/client";
+        import ReactFlow, { addEdge, Background, Handle, Position, useNodesState, useEdgesState } from "https://esm.sh/reactflow";
+
+        // 🔧 Nodo ACCIÓN: sceneManager.setBackgroundColor('')
+        const SetBackgroundColorNode = ({ data, id }) => {
+            return React.createElement(
+                'div',
+                { className: 'set-bg-color-node' },
+                [
+                    React.createElement(Handle, {
+                        key: 'target',
+                        type: 'target',
+                        position: Position.Top,
+                        id: 'color-input'
+                    }),
+                    React.createElement('h3', { key: 'title' }, '🎨 Cambiar Fondo'),
+                    React.createElement('div', {
+                        key: 'preview',
+                        className: 'color-preview',
+                        style: {
+                            backgroundColor: data.currentColor !== 'Ninguno' ? data.currentColor : '#4a5568'
+                        }
+                    }, data.currentColor !== 'Ninguno' ? data.currentColor : 'Conectar color'),
+                    React.createElement('div', {
+                        key: 'code',
+                        className: 'code-snippet'
+                    }, `sceneManager.setBackgroundColor('${data.currentColor !== 'Ninguno' ? data.currentColor : ''}')`),
+                    React.createElement('div', {
+                        key: 'status',
+                        style: {
+                            fontSize: '10px',
+                            color: data.currentColor !== 'Ninguno' ? '#68d391' : '#e53e3e',
+                            textAlign: 'center',
+                            marginTop: '5px'
+                        }
+                    }, data.currentColor !== 'Ninguno' ? '✅ Listo para ejecutar' : '⏳ Esperando color'),
+                    React.createElement(Handle, {
+                        key: 'source',
+                        type: 'source',
+                        position: Position.Bottom,
+                        id: 'execute'
+                    })
+                ]
+            );
+        };
+
+        // 🎨 Nodo VALOR: Color hexadecimal
+        const ColorValueNode = ({ data, id }) => {
+            const [color, setColor] = React.useState(data.color || '#ff6600');
+            const [hexColor, setHexColor] = React.useState(data.color || '#ff6600');
+
+            React.useEffect(() => {
+                if (data.color && data.color !== color) {
+                    setColor(data.color);
+                    setHexColor(data.color);
+                }
+            }, [data.color]);
+
+            const handleHexChange = (e) => {
+                const newColor = e.target.value;
+                setHexColor(newColor);
+                if (/^#[0-9A-F]{6}$/i.test(newColor)) {
+                    setColor(newColor);
+                    if (data.onChange) {
+                        data.onChange(id, newColor);
+                    }
+                }
+            };
+
+            const handleColorChange = (e) => {
+                const newColor = e.target.value;
+                setColor(newColor);
+                setHexColor(newColor);
+                if (data.onChange) {
+                    data.onChange(id, newColor);
+                }
+            };
+
+            return React.createElement(
+                'div',
+                { className: 'color-value-node' },
+                [
+                    React.createElement('h3', { key: 'title' }, '🎨 Color HEX'),
+                    React.createElement('div', {
+                        key: 'preview',
+                        className: 'color-preview',
+                        style: { backgroundColor: color },
+                        onClick: () => document.getElementById(`color-picker-${id}`).click()
+                    }, color),
+                    React.createElement('input', {
+                        key: 'hex',
+                        type: 'text',
+                        className: 'color-input',
+                        placeholder: '#HEX',
+                        value: hexColor,
+                        onChange: handleHexChange,
+                        maxLength: 7,
+                        style: { marginBottom: '8px' }
+                    }),
+                    React.createElement('input', {
+                        key: 'picker',
+                        id: `color-picker-${id}`,
+                        type: 'color',
+                        className: 'color-input',
+                        value: color,
+                        onChange: handleColorChange,
+                        style: {
+                            minHeight: '35px',
+                            padding: '4px',
+                            cursor: 'pointer'
+                        }
+                    }),
+                    React.createElement(Handle, {
+                        key: 'source',
+                        type: 'source',
+                        position: Position.Bottom,
+                        id: 'color-output'
+                    })
+                ]
+            );
+        };
+
+        const nodeTypes = {
+            setBackgroundColor: SetBackgroundColorNode,
+            colorValue: ColorValueNode
+        };
+
+        const FlowApp = () => {
+            const savedNodes = localStorage.getItem("flow-nodes");
+            let initialNodes = [];
+            try {
+                const rawNodes = savedNodes ? JSON.parse(savedNodes) : [];
+                initialNodes = rawNodes.map((node, index) => {
+                    if (!node.type || node.type === "dimensions" || !node.position) {
+                        let realType = "default";
+                        if (node.id && node.id.includes('set-bg')) {
+                            realType = "setBackgroundColor";
+                        } else if (node.id && node.id.includes('color')) {
+                            realType = "colorValue";
+                        }
+
+                        let nodeData = node.data || {};
+                        if (realType === "setBackgroundColor" && !nodeData.currentColor) {
+                            nodeData.currentColor = 'Ninguno';
+                        } else if (realType === "colorValue" && !nodeData.color) {
+                            nodeData.color = '#ff6600';
+                        }
+
+                        return {
+                            id: node.id || `node-${index}-${Date.now()}`,
+                            type: realType,
+                            position: node.position || { x: 100 + index * 200, y: 100 },
+                            data: nodeData
+                        };
+                    }
+                    return node;
+                });
+            } catch {
+                initialNodes = [];
+            }
+
+            const savedEdges = localStorage.getItem("flow-edges");
+            let initialEdges = [];
+            try {
+                initialEdges = savedEdges ? JSON.parse(savedEdges) : [];
+            } catch {
+                initialEdges = [];
+            }
+
+            const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+            const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+
+            // 🔥 FUNCIÓN QUE GUARDA EN gameplayConfig
+            const saveToGameplayConfig = (color) => {
+                console.log(`💾 Guardando en gameplayConfig: ${color}`);
+
+                let config = {};
+                try {
+                    const stored = localStorage.getItem('gameplayConfig');
+                    if (stored) config = JSON.parse(stored);
+                } catch (e) {
+                    console.warn('No se pudo leer gameplayConfig:', e);
+                }
+
+                // Crear/actualizar gameplayConfig
+                config.environment = config.environment || {};
+                config.environment.backgroundColor = color;
+
+                // Guardar en localStorage
+                localStorage.setItem('gameplayConfig', JSON.stringify(config));
+                console.log('✅ gameplayConfig actualizado:', config);
+
+                // Mostrar confirmación
+                setTimeout(() => {
+                    alert(`🎨 Color guardado en gameplayConfig: ${color}\n\nEl juego se actualizará al refrescar.`);
+                }, 100);
+            };
+
+            // 🔥 FUNCIÓN MEJORADA PARA MANEJAR CONEXIONES
+            const onConnect = React.useCallback(
+                (params) => {
+                    console.log('🔗 Nueva conexión creada:', params);
+
+                    // Primero agregar el edge
+                    setEdges((eds) => addEdge(params, eds));
+
+                    // Luego, buscar los nodos conectados y ejecutar
+                    setTimeout(() => {
+                        const sourceNode = nodes.find(n => n.id === params.source);
+                        const targetNode = nodes.find(n => n.id === params.target);
+
+                        if (sourceNode && targetNode &&
+                            sourceNode.type === 'colorValue' &&
+                            targetNode.type === 'setBackgroundColor') {
+
+                            const color = sourceNode.data?.color || '#ff6600';
+                            console.log(`🎨 Color detectado en conexión: ${color}`);
+
+                            // 🔥 GUARDAR INMEDIATAMENTE EN gameplayConfig
+                            saveToGameplayConfig(color);
+
+                            // Actualizar el nodo destino
+                            setNodes(nds => nds.map(node => {
+                                if (node.id === targetNode.id) {
+                                    return {
+                                        ...node,
+                                        data: {
+                                            ...node.data,
+                                            currentColor: color
+                                        }
+                                    };
+                                }
+                                return node;
+                            }));
+                        }
+                    }, 100);
+                },
+                [setEdges, nodes, setNodes]
+            );
+
+            // 🔥 EFECTO QUE SE EJECUTA CUANDO CAMBIAN LOS EDGES
+            React.useEffect(() => {
+                console.log('🔄 Edges actualizados:', edges);
+
+                // Buscar todas las conexiones activas
+                edges.forEach(edge => {
+                    const sourceNode = nodes.find(n => n.id === edge.source);
+                    const targetNode = nodes.find(n => n.id === edge.target);
+
+                    if (sourceNode && targetNode &&
+                        sourceNode.type === 'colorValue' &&
+                        targetNode.type === 'setBackgroundColor') {
+
+                        const color = sourceNode.data?.color || '#ff6600';
+                        console.log(`🎨 Sincronizando conexión: ${color}`);
+
+                        // 🔥 GUARDAR EN gameplayConfig SIEMPRE
+                        saveToGameplayConfig(color);
+                    }
+                });
+            }, [edges, nodes]);
+
+            // 🔥 ACTUALIZAR NODOS CUANDO CAMBIAN LOS EDGES
+            React.useEffect(() => {
+                const updatedNodes = nodes.map(node => {
+                    if (node.type === 'setBackgroundColor') {
+                        const connectedEdge = edges.find(edge =>
+                            edge.target === node.id && edge.targetHandle === 'color-input'
+                        );
+
+                        let currentColor = 'Ninguno';
+
+                        if (connectedEdge) {
+                            const sourceNode = nodes.find(n => n.id === connectedEdge.source);
+                            if (sourceNode && sourceNode.type === 'colorValue') {
+                                currentColor = sourceNode.data?.color || '#ff6600';
+
+                                // 🔥 GUARDAR EN gameplayConfig CUANDO SE ACTUALIZA EL COLOR
+                                if (currentColor !== 'Ninguno' && node.data.currentColor !== currentColor) {
+                                    saveToGameplayConfig(currentColor);
+                                }
+                            }
+                        }
+
+                        if (node.data.currentColor !== currentColor) {
+                            return {
+                                ...node,
+                                data: {
+                                    ...node.data,
+                                    currentColor
+                                }
+                            };
+                        }
+                    }
+                    return node;
+                });
+
+                const hasChanges = JSON.stringify(updatedNodes) !== JSON.stringify(nodes);
+                if (hasChanges) {
+                    setNodes(updatedNodes);
+                }
+            }, [edges, nodes]);
+
+            // 🔹 Añadir nodo de ACCIÓN
+            const addSetBackgroundNode = () => {
+                const newNode = {
+                    id: `set-bg-${Date.now()}`,
+                    type: 'setBackgroundColor',
+                    position: {
+                        x: Math.random() * 300 + 100,
+                        y: Math.random() * 300 + 100
+                    },
+                    data: {
+                        currentColor: 'Ninguno'
+                    }
+                };
+                setNodes((nds) => [...nds, newNode]);
+            };
+
+            // 🔹 Añadir nodo de VALOR
+            const addColorValueNode = () => {
+                const newNode = {
+                    id: `color-${Date.now()}`,
+                    type: 'colorValue',
+                    position: {
+                        x: Math.random() * 300 + 100,
+                        y: Math.random() * 300 + 100
+                    },
+                    data: {
+                        color: '#ff6600',
+                        onChange: (nodeId, newColor) => {
+                            console.log(`🎨 Color cambiado en ${nodeId}: ${newColor}`);
+
+                            // Actualizar data del nodo
+                            setNodes(nds => nds.map(node => {
+                                if (node.id === nodeId) {
+                                    return {
+                                        ...node,
+                                        data: {
+                                            ...node.data,
+                                            color: newColor
+                                        }
+                                    };
+                                }
+                                return node;
+                            }));
+
+                            // 🔥 GUARDAR EN gameplayConfig CUANDO CAMBIA EL COLOR
+                            saveToGameplayConfig(newColor);
+
+                            // Propagar a nodos conectados
+                            setTimeout(() => {
+                                const connectedEdges = edges.filter(edge => edge.source === nodeId);
+                                connectedEdges.forEach(edge => {
+                                    const targetNode = nodes.find(n => n.id === edge.target);
+                                    if (targetNode && targetNode.type === 'setBackgroundColor') {
+                                        setNodes(nds => nds.map(node => {
+                                            if (node.id === targetNode.id) {
+                                                return {
+                                                    ...node,
+                                                    data: {
+                                                        ...node.data,
+                                                        currentColor: newColor
+                                                    }
+                                                };
+                                            }
+                                            return node;
+                                        }));
+                                    }
+                                });
+                            }, 0);
+                        }
+                    }
+                };
+                setNodes((nds) => [...nds, newNode]);
+            };
+
+            // 🔹 Guardar nodos y edges
+            React.useEffect(() => {
+                const nodesToSave = nodes.map(node => ({
+                    id: node.id,
+                    type: node.type,
+                    position: node.position,
+                    data: node.data
+                }));
+                localStorage.setItem("flow-nodes", JSON.stringify(nodesToSave));
+            }, [nodes]);
+
+            React.useEffect(() => {
+                localStorage.setItem("flow-edges", JSON.stringify(edges));
+            }, [edges]);
+
+            return React.createElement(
+                'div',
+                { style: { width: '100%', height: '100%' } },
+                [
+                    React.createElement(
+                        'div',
+                        {
+                            key: 'add-buttons',
+                            className: 'add-buttons'
+                        },
+                        [
+                            React.createElement(
+                                'button',
+                                {
+                                    key: 'add-action',
+                                    onClick: addSetBackgroundNode,
+                                    className: 'add-button'
+                                },
+                                '🔧 Acción Cambiar Fondo'
+                            ),
+                            React.createElement(
+                                'button',
+                                {
+                                    key: 'add-color',
+                                    onClick: addColorValueNode,
+                                    className: 'add-button color-value'
+                                },
+                                '🎨 Valor Color HEX'
+                            )
+                        ]
+                    ),
+                    React.createElement(
+                        ReactFlow,
+                        {
+                            key: 'flow',
+                            nodes,
+                            edges,
+                            nodeTypes,
+                            onNodesChange: onNodesChange,
+                            onEdgesChange: onEdgesChange,
+                            onConnect: onConnect, // 🔥 Usamos nuestra función personalizada
+                            fitView: true,
+                            children: React.createElement(Background)
+                        }
+                    )
+                ]
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById("root"));
+        root.render(React.createElement(FlowApp));
+    </script>
+</body>
+
+</html>

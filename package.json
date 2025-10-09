@@ -10,6 +10,7 @@
     "deploy": "npm run build && echo 'Listo para deploy en dist/'"
   },
   "dependencies": {
+    "@xyflow/react": "^12.8.6",
     "three": "^0.158.0"
   },
   "devDependencies": {

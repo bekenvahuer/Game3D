@@ -49,6 +49,9 @@ export class Game {
         window.game = this;
 
         console.log('🎮 Game inicializado con configuración:', this.config);
+
+        // 🔥 Exponer el SceneManager globalmente para depuración
+        window.sceneManager = this.sceneManager;
     }
 
     async init() {

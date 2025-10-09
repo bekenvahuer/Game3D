@@ -41,6 +41,7 @@ export class GameManager {
         this.wheelModel = null;
         this.lastTime = 0;
         this.gameplayWindow = null;
+
     }
 
     async initialize() {
@@ -64,6 +65,8 @@ export class GameManager {
             // Crear botón e interfaz
             this.createNewWindowButton();
             this.createControlInterface();
+            this.createConstructorButton();
+
 
             // Ocultar loading screen
             this.hideLoadingScreen();
@@ -85,6 +88,64 @@ export class GameManager {
             throw error;
         }
     }
+
+    // 📁 src/systems/GameManager.js
+
+    createConstructorButton() {
+        console.log('🔄 Creando botón de Constructor de Nodos...');
+
+        const button = document.createElement('button');
+        button.id = 'constructor-btn';
+        button.innerHTML = '🎛️ Abrir Editor de Nodos';
+        button.style.cssText = `
+        position: fixed;
+        top: 70px;
+        right: 20px;
+        padding: 12px 22px;
+        background: linear-gradient(45deg, #ff6a00 0%, #ee0979 100%);
+        color: white;
+        border: none;
+        border-radius: 20px;
+        font-family: 'Arial', sans-serif;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        z-index: 10000;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        transition: all 0.3s ease;
+    `;
+
+        button.addEventListener('mouseenter', () => {
+            button.style.transform = 'translateY(-2px) scale(1.05)';
+            button.style.boxShadow = '0 7px 20px rgba(0,0,0,0.4)';
+        });
+
+        button.addEventListener('mouseleave', () => {
+            button.style.transform = 'translateY(0) scale(1)';
+            button.style.boxShadow = '0 5px 15px rgba(0,0,0,0.3)';
+        });
+
+        button.addEventListener('click', () => {
+            // Abrir el constructor en una nueva ventana
+            window.open(
+                'constructor.html',
+                'Constructor de Nodos',
+                'width=900,height=600,resizable=yes,scrollbars=yes'
+            );
+        });
+
+        document.body.appendChild(button);
+        console.log('✅ Botón de Constructor creado exitosamente');
+    }
+
+
+    openConstructorWindow() {
+        const url = './src/constructor.html'; // ruta según tu estructura
+        const win = window.open(url, 'constructorWindow', 'width=1200,height=800');
+        if (win) console.log('🧩 Ventana de Constructor abierta');
+        else alert('⚠️ No se pudo abrir la ventana (bloqueada por el navegador)');
+    }
+
 
     createNewWindowButton() {
         console.log('🔄 Creando botón de Gameplay...');
@@ -409,10 +470,10 @@ export class GameManager {
         const gameViewConfig = {
             shadows: true,
             lights: {
-                ambient: { color: 0x222222, intensity: 0.6 },
-                directional: { color: 0xffd700, intensity: 2.5, position: [10, 15, 5] },
-                hemisphere: { skyColor: 0x001122, groundColor: 0x003300, intensity: 1.5 },
-                fill: { color: 0x0044ff, intensity: 0.5, position: [-5, 8, -3] }
+                ambient: { color: 0xffffff, intensity: 1.0 },
+                directional: { color: 0xceb6f5, intensity: 1.5, position: [10, 15, 5] },
+                hemisphere: { skyColor: 0xceb6f5, groundColor: 0xaa99cc, intensity: 3.0 },
+                fill: { color: 0xceb6f5, intensity: 0.4, position: [-5, 8, -3] }
             },
             camera: {
                 fov: 60, near: 0.1, far: 1000,
@@ -420,13 +481,15 @@ export class GameManager {
                 target: initialCameraData.target
             },
             showUI: true,
-            cameraData: initialCameraData
+            cameraData: initialCameraData,
+            environment: {
+                backgroundColor: 0xceb6f5, // ✅ Solo en gameplay
+                fogColor: 0xceb6f5,
+                fogDensity: 0.001
+            }
         };
 
-        // Crear una URL con parámetros para la configuración
         const configString = encodeURIComponent(JSON.stringify(gameViewConfig));
-
-        // Abrir la ventana actual pero con parámetros de gameplay
         this.gameplayWindow = window.open(window.location.href + '?gameplay=true&config=' + configString, '_blank',
             'width=1200,height=800,left=100,top=100,menubar=no,toolbar=no,location=no,status=no'
         );
@@ -437,10 +500,8 @@ export class GameManager {
         }
 
         window.gameplayWindow = this.gameplayWindow;
-
         console.log('✅ Ventana Gameplay abierta');
 
-        // Configurar comunicación
         window.addEventListener('message', (event) => {
             this.handleGameplayMessage(event);
         });
@@ -477,6 +538,10 @@ export class GameManager {
     }
 
     setupGlobalFunctions() {
+        window.sceneManager = this.sceneManager; // 🔥 acceso completo
+
+        window.setBackgroundColor = (color) => this.sceneManager.setBackgroundColor(color);
+
         window.captureCameraPosition = () => this.captureCameraPosition();
         window.setCameraPosition = (x, y, z, targetX, targetY, targetZ) =>
             this.setCameraPosition(x, y, z, targetX, targetY, targetZ);
@@ -489,7 +554,40 @@ export class GameManager {
         window.setWheelSpeed = (speed) => this.setWheelSpeed(speed);
         window.stopWheel = () => this.stopWheel();
         window.startWheel = (speed = 1.0) => this.startWheel(speed);
+
+        // ✅ Nueva función para cambiar y guardar el color de fondo
+        window.setSceneBackground = (color) => {
+            if (!this.scene) return console.warn('⚠️ No se encontró la escena.');
+
+            // Aplicar el nuevo color
+            this.scene.background = new THREE.Color(color);
+
+            // Leer configuración existente o crear una nueva
+            let gameplayConfig = JSON.parse(localStorage.getItem('gameplayConfig')) || { environment: {} };
+
+            // Actualizar el color en el JSON
+            gameplayConfig.environment.backgroundColor = color;
+
+            // Guardar nuevamente en localStorage
+            localStorage.setItem('gameplayConfig', JSON.stringify(gameplayConfig));
+
+            console.log(`🎨 Fondo cambiado y guardado en localStorage: ${color}`);
+        };
+
+        // ✅ Permitir inspeccionar la configuración directamente
+        window.getGameplayConfig = () => {
+            const cfg = JSON.parse(localStorage.getItem('gameplayConfig'));
+            console.log('📜 Configuración actual:', cfg);
+            return cfg;
+        };
+
+        // ✅ Permitir restaurar valores por defecto
+        window.resetGameplayConfig = () => {
+            localStorage.removeItem('gameplayConfig');
+            console.log('♻️ Configuración restaurada a valores por defecto. Recarga la página.');
+        };
     }
+
 
     setWheelSpeed(speed) {
         this.wheelConfig.rotationSpeed = speed;
@@ -561,18 +659,20 @@ export class GameManager {
         let config;
         if (configString) {
             config = JSON.parse(decodeURIComponent(configString));
+            console.log('🎮 Configuración de gameplay cargada:', config);
         } else {
             // Configuración por defecto para gameplay
             config = {
                 shadows: true,
                 lights: {
-                    ambient: { color: 0x222222, intensity: 0.6 },
-                    directional: { color: 0xffd700, intensity: 2.5, position: [10, 15, 5] },
-                    hemisphere: { skyColor: 0x001122, groundColor: 0x003300, intensity: 1.5 }
+                    ambient: { color: 0xffffff, intensity: 1.0 }, // Cambiado a ceb6f5
+                    directional: { color: 0xceb6f5, intensity: 1.5, position: [10, 15, 5] }, // También actualizado
+                    hemisphere: { skyColor: 0xceb6f5, groundColor: 0xaa99cc, intensity: 3.0 }, // Cielo principal cambiado
+                    fill: { color: 0xceb6f5, intensity: 0.4, position: [0, 0, 0] } // Actualizado
                 },
                 camera: {
                     fov: 60, near: 0.1, far: 1000,
-                    position: [-2, 8, 5], target: [0, 5, 0]
+                    position: [0, 0, 0], target: [0, 0, 0]
                 },
                 showUI: true
             };
@@ -581,6 +681,7 @@ export class GameManager {
         const gameplayManager = new GameManager();
 
         // Usar configuración específica para gameplay
+        gameplayManager.config = config; // ✅ IMPORTANTE: Actualizar la configuración
         gameplayManager.game = new Game(config);
         await gameplayManager.game.init();
 

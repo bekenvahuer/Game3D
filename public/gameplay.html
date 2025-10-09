@@ -172,6 +172,10 @@
                     this.setupCamera();
                     this.setupLights();
                     this.setupControls();
+
+                    // ✅ Agrega esta línea:
+                    this.setupGlobalFunctions();
+
                     await this.loadSceneContent();
                     this.startAnimationLoop();
 
@@ -192,6 +196,7 @@
                 }
             }
 
+
             setupRenderer() {
                 this.renderer = new THREE.WebGLRenderer({
                     antialias: true,
@@ -208,9 +213,39 @@
             }
 
             setupScene() {
+                // Crear nueva escena
                 this.scene = new THREE.Scene();
-                this.scene.background = new THREE.Color(0x001122);
-                console.log('🎭 Escena creada');
+
+                // 1️⃣ Intentar cargar configuración guardada
+                const savedConfig = JSON.parse(localStorage.getItem('gameplayConfig') || '{}');
+
+                // 2️⃣ Determinar color de fondo
+                const backgroundColor = savedConfig.environment?.backgroundColor || 0x001122;
+                this.scene.background = new THREE.Color(backgroundColor);
+
+                console.log('🎭 Escena creada con fondo:', backgroundColor);
+
+                // 3️⃣ Crear función global para cambiar fondo desde consola
+                window.setSceneBackground = (color) => {
+                    try {
+                        // Si el usuario pasa string tipo '#ffaa00', convertirlo
+                        const newColor = new THREE.Color(color);
+                        this.scene.background = newColor;
+
+                        // Actualizar configuración local
+                        const config = JSON.parse(localStorage.getItem('gameplayConfig') || '{}');
+                        config.environment = config.environment || {};
+                        config.environment.backgroundColor = color;
+                        localStorage.setItem('gameplayConfig', JSON.stringify(config));
+
+                        console.log(`🎨 Fondo actualizado a ${color} y guardado en localStorage.`);
+                    } catch (e) {
+                        console.error('❌ Color inválido. Usa formato "#rrggbb" o número hexadecimal.');
+                    }
+                };
+
+                // ✅ También puedes acceder manualmente desde consola
+                // Ejemplo: setSceneBackground('#ff6600')
             }
 
             setupCamera() {
@@ -380,12 +415,52 @@
                     }, 500);
                 }
             }
+
+            setupGlobalFunctions() {
+
+                window.setBackgroundColor = (color) => this.sceneManager.setBackgroundColor(color);
+                // ✅ Permitir cambiar el fondo desde consola
+                window.setSceneBackground = (color) => {
+                    if (!this.scene) return console.warn('⚠️ La escena aún no está lista.');
+
+                    // Aplicar el color
+                    this.scene.background = new THREE.Color(color);
+
+                    // Guardar en localStorage
+                    let gameplayConfig = JSON.parse(localStorage.getItem('gameplayConfig')) || { environment: {} };
+                    gameplayConfig.environment.backgroundColor = color;
+                    localStorage.setItem('gameplayConfig', JSON.stringify(gameplayConfig));
+
+                    console.log(`🎨 Fondo cambiado y guardado en localStorage: ${color}`);
+                };
+
+                // ✅ Ver configuración actual
+                window.getGameplayConfig = () => {
+                    const cfg = JSON.parse(localStorage.getItem('gameplayConfig'));
+                    console.log('📜 Configuración actual:', cfg);
+                    return cfg;
+                };
+
+                // ✅ Restaurar valores por defecto
+                window.resetGameplayConfig = () => {
+                    localStorage.removeItem('gameplayConfig');
+                    console.log('♻️ Configuración restaurada. Recarga la página.');
+                };
+            }
+
+
         }
+
+
 
         // Inicializar cuando la página cargue
         window.addEventListener('DOMContentLoaded', () => {
             window.gameplayManager = new GameplayManager();
-            console.log('✅ Gameplay Manager listo, esperando configuración...');
+
+            // 👇 Llamar manualmente setupGlobalFunctions()
+            gameplayManager.setupGlobalFunctions();
+
+            console.log('✅ Gameplay Manager listo, funciones globales activadas.');
         });
     </script>
 </body>
