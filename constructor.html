@@ -340,7 +340,6 @@
             );
         };
 
-
         const nodeTypes = {
             setBackgroundColor: SetBackgroundColorNode,
             colorValue: ColorValueNode,
@@ -360,6 +359,10 @@
                             realType = "setBackgroundColor";
                         } else if (node.id && node.id.includes('color')) {
                             realType = "colorValue";
+                        } else if (node.id && node.id.includes('set-wheel')) {
+                            realType = "setWheelSpeed";
+                        } else if (node.id && node.id.includes('wheel-value')) {
+                            realType = "wheelSpeedValue";
                         }
 
                         let nodeData = node.data || {};
@@ -367,6 +370,10 @@
                             nodeData.currentColor = 'Ninguno';
                         } else if (realType === "colorValue" && !nodeData.color) {
                             nodeData.color = '#ff6600';
+                        } else if (realType === "setWheelSpeed" && !nodeData.currentSpeed) {
+                            nodeData.currentSpeed = null;
+                        } else if (realType === "wheelSpeedValue" && !nodeData.speed) {
+                            nodeData.speed = 1.5;
                         }
 
                         return {
@@ -393,9 +400,9 @@
             const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
             const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-            // 🔥 FUNCIÓN QUE GUARDA EN gameplayConfig (sin alert repetitivo)
-            const saveToGameplayConfig = (color, showAlert = false) => {
-                console.log(`💾 Guardando en gameplayConfig: ${color}`);
+            // 🔥 FUNCIÓN QUE GUARDA COLOR EN gameplayConfig
+            const saveColorToGameplayConfig = (color, showAlert = false) => {
+                console.log(`💾 Guardando color en gameplayConfig: ${color}`);
 
                 let config = {};
                 try {
@@ -411,7 +418,6 @@
                 localStorage.setItem('gameplayConfig', JSON.stringify(config));
                 console.log('✅ gameplayConfig actualizado:', config);
 
-                // 👇 solo mostrar alert si showAlert === true
                 if (showAlert) {
                     setTimeout(() => {
                         alert(`🎨 Color guardado en gameplayConfig: ${color}\n\nEl juego se actualizará al refrescar.`);
@@ -419,6 +425,30 @@
                 }
             };
 
+            // 🔥 FUNCIÓN QUE GUARDA VELOCIDAD EN gameplayConfig
+            const saveSpeedToGameplayConfig = (speed, showAlert = false) => {
+                console.log(`💾 Guardando velocidad en gameplayConfig: ${speed}`);
+
+                let config = {};
+                try {
+                    const stored = localStorage.getItem('gameplayConfig');
+                    if (stored) config = JSON.parse(stored);
+                } catch (e) {
+                    console.warn('No se pudo leer gameplayConfig:', e);
+                }
+
+                config.wheel = config.wheel || {};
+                config.wheel.rotationSpeed = speed;
+
+                localStorage.setItem('gameplayConfig', JSON.stringify(config));
+                console.log('✅ Velocidad guardada en gameplayConfig:', config);
+
+                if (showAlert) {
+                    setTimeout(() => {
+                        alert(`⚙️ Velocidad guardada en gameplayConfig: ${speed} rad/seg\n\nEl juego se actualizará al refrescar.`);
+                    }, 100);
+                }
+            };
 
             // 🔥 FUNCIÓN MEJORADA PARA MANEJAR CONEXIONES
             const onConnect = React.useCallback(
@@ -441,20 +471,8 @@
                             const color = sourceNode.data?.color || '#ff6600';
                             console.log(`🎨 Color detectado en conexión: ${color}`);
 
-                            // 🔥 Guardar inmediatamente en gameplayConfig
-                            let config = {};
-                            try {
-                                const stored = localStorage.getItem('gameplayConfig');
-                                if (stored) config = JSON.parse(stored);
-                            } catch (e) {
-                                console.warn('⚠️ No se pudo leer gameplayConfig:', e);
-                            }
-
-                            config.environment = config.environment || {};
-                            config.environment.backgroundColor = color;
-                            localStorage.setItem('gameplayConfig', JSON.stringify(config));
-
-                            console.log('✅ Fondo guardado en gameplayConfig:', config);
+                            // Guardar en gameplayConfig
+                            saveColorToGameplayConfig(color);
 
                             // Actualizar nodo destino visualmente
                             setNodes(nds => nds.map(node => {
@@ -473,26 +491,14 @@
 
                         // ⚙️ CASO 2: Controlar velocidad de la rueda
                         else if (sourceNode && targetNode &&
-                            sourceNode.type === 'speedValue' &&
+                            sourceNode.type === 'wheelSpeedValue' &&
                             targetNode.type === 'setWheelSpeed') {
 
-                            const speed = parseFloat(sourceNode.data?.speed || 0.5);
+                            const speed = parseFloat(sourceNode.data?.speed || 1.5);
                             console.log(`⚙️ Velocidad detectada en conexión: ${speed}`);
 
-                            // 🔥 Guardar velocidad en gameplayConfig
-                            let config = {};
-                            try {
-                                const stored = localStorage.getItem('gameplayConfig');
-                                if (stored) config = JSON.parse(stored);
-                            } catch (e) {
-                                console.warn('⚠️ No se pudo leer gameplayConfig:', e);
-                            }
-
-                            config.wheel = config.wheel || {};
-                            config.wheel.rotationSpeed = speed;
-                            localStorage.setItem('gameplayConfig', JSON.stringify(config));
-
-                            console.log('✅ Velocidad de rueda guardada en gameplayConfig:', config);
+                            // Guardar velocidad en gameplayConfig
+                            saveSpeedToGameplayConfig(speed);
 
                             // Actualizar nodo destino visualmente
                             setNodes(nds => nds.map(node => {
@@ -514,7 +520,6 @@
                 [setEdges, nodes, setNodes]
             );
 
-
             // 🔥 EFECTO QUE SE EJECUTA CUANDO CAMBIAN LOS EDGES
             React.useEffect(() => {
                 console.log('🔄 Edges actualizados:', edges);
@@ -524,15 +529,28 @@
                     const sourceNode = nodes.find(n => n.id === edge.source);
                     const targetNode = nodes.find(n => n.id === edge.target);
 
+                    // 🎨 Conexiones de color
                     if (sourceNode && targetNode &&
                         sourceNode.type === 'colorValue' &&
                         targetNode.type === 'setBackgroundColor') {
 
                         const color = sourceNode.data?.color || '#ff6600';
-                        console.log(`🎨 Sincronizando conexión: ${color}`);
+                        console.log(`🎨 Sincronizando conexión de color: ${color}`);
 
-                        // 🔥 GUARDAR EN gameplayConfig SIEMPRE
-                        saveToGameplayConfig(color);
+                        // Guardar en gameplayConfig
+                        saveColorToGameplayConfig(color);
+                    }
+
+                    // ⚙️ Conexiones de velocidad
+                    else if (sourceNode && targetNode &&
+                        sourceNode.type === 'wheelSpeedValue' &&
+                        targetNode.type === 'setWheelSpeed') {
+
+                        const speed = parseFloat(sourceNode.data?.speed || 1.5);
+                        console.log(`⚙️ Sincronizando conexión de velocidad: ${speed}`);
+
+                        // Guardar en gameplayConfig
+                        saveSpeedToGameplayConfig(speed);
                     }
                 });
             }, [edges, nodes]);
@@ -540,6 +558,7 @@
             // 🔥 ACTUALIZAR NODOS CUANDO CAMBIAN LOS EDGES
             React.useEffect(() => {
                 const updatedNodes = nodes.map(node => {
+                    // Para nodos de color
                     if (node.type === 'setBackgroundColor') {
                         const connectedEdge = edges.find(edge =>
                             edge.target === node.id && edge.targetHandle === 'color-input'
@@ -552,9 +571,9 @@
                             if (sourceNode && sourceNode.type === 'colorValue') {
                                 currentColor = sourceNode.data?.color || '#ff6600';
 
-                                // 🔥 GUARDAR EN gameplayConfig CUANDO SE ACTUALIZA EL COLOR
+                                // Guardar en gameplayConfig cuando se actualiza el color
                                 if (currentColor !== 'Ninguno' && node.data.currentColor !== currentColor) {
-                                    saveToGameplayConfig(currentColor);
+                                    saveColorToGameplayConfig(currentColor);
                                 }
                             }
                         }
@@ -569,6 +588,38 @@
                             };
                         }
                     }
+
+                    // Para nodos de velocidad
+                    else if (node.type === 'setWheelSpeed') {
+                        const connectedEdge = edges.find(edge =>
+                            edge.target === node.id && edge.targetHandle === 'speed-input'
+                        );
+
+                        let currentSpeed = null;
+
+                        if (connectedEdge) {
+                            const sourceNode = nodes.find(n => n.id === connectedEdge.source);
+                            if (sourceNode && sourceNode.type === 'wheelSpeedValue') {
+                                currentSpeed = parseFloat(sourceNode.data?.speed || 1.5);
+
+                                // Guardar en gameplayConfig cuando se actualiza la velocidad
+                                if (currentSpeed !== null && node.data.currentSpeed !== currentSpeed) {
+                                    saveSpeedToGameplayConfig(currentSpeed);
+                                }
+                            }
+                        }
+
+                        if (node.data.currentSpeed !== currentSpeed) {
+                            return {
+                                ...node,
+                                data: {
+                                    ...node.data,
+                                    currentSpeed
+                                }
+                            };
+                        }
+                    }
+
                     return node;
                 });
 
@@ -578,7 +629,7 @@
                 }
             }, [edges, nodes]);
 
-            // 🔹 Añadir nodo de ACCIÓN
+            // 🔹 Añadir nodo de ACCIÓN de color
             const addSetBackgroundNode = () => {
                 const newNode = {
                     id: `set-bg-${Date.now()}`,
@@ -594,7 +645,7 @@
                 setNodes((nds) => [...nds, newNode]);
             };
 
-            // 🔹 Añadir nodo de VALOR
+            // 🔹 Añadir nodo de VALOR de color
             const addColorValueNode = () => {
                 const newNode = {
                     id: `color-${Date.now()}`,
@@ -622,13 +673,12 @@
                                 return node;
                             }));
 
-                            /// Verificar si está conectado a un nodo de acción
+                            // Verificar si está conectado a un nodo de acción
                             const isConnected = edges.some(edge => edge.source === nodeId);
 
                             if (isConnected) {
-                                saveToGameplayConfig(newColor, true);
+                                saveColorToGameplayConfig(newColor, true);
                             }
-
 
                             // Propagar a nodos conectados
                             setTimeout(() => {
@@ -643,6 +693,81 @@
                                                     data: {
                                                         ...node.data,
                                                         currentColor: newColor
+                                                    }
+                                                };
+                                            }
+                                            return node;
+                                        }));
+                                    }
+                                });
+                            }, 0);
+                        }
+                    }
+                };
+                setNodes((nds) => [...nds, newNode]);
+            };
+
+            // 🔹 Añadir nodo de ACCIÓN de velocidad
+            const addWheelSpeedActionNode = () => {
+                const newNode = {
+                    id: `set-wheel-${Date.now()}`,
+                    type: 'setWheelSpeed',
+                    position: {
+                        x: Math.random() * 300 + 100,
+                        y: Math.random() * 300 + 100
+                    },
+                    data: { currentSpeed: null }
+                };
+                setNodes((nds) => [...nds, newNode]);
+            };
+
+            // 🔹 Añadir nodo de VALOR de velocidad
+            const addWheelSpeedValueNode = () => {
+                const newNode = {
+                    id: `wheel-value-${Date.now()}`,
+                    type: 'wheelSpeedValue',
+                    position: {
+                        x: Math.random() * 300 + 100,
+                        y: Math.random() * 300 + 100
+                    },
+                    data: {
+                        speed: 1.5,
+                        onChange: (nodeId, newSpeed) => {
+                            console.log(`⚙️ Velocidad cambiada en ${nodeId}: ${newSpeed}`);
+
+                            // Actualizar el nodo
+                            setNodes(nds => nds.map(node => {
+                                if (node.id === nodeId) {
+                                    return {
+                                        ...node,
+                                        data: {
+                                            ...node.data,
+                                            speed: newSpeed
+                                        }
+                                    };
+                                }
+                                return node;
+                            }));
+
+                            // Guardar si hay conexión activa
+                            const isConnected = edges.some(edge => edge.source === nodeId);
+                            if (isConnected) {
+                                saveSpeedToGameplayConfig(newSpeed, true);
+                            }
+
+                            // Propagar a nodos conectados
+                            setTimeout(() => {
+                                const connectedEdges = edges.filter(edge => edge.source === nodeId);
+                                connectedEdges.forEach(edge => {
+                                    const targetNode = nodes.find(n => n.id === edge.target);
+                                    if (targetNode && targetNode.type === 'setWheelSpeed') {
+                                        setNodes(nds => nds.map(node => {
+                                            if (node.id === targetNode.id) {
+                                                return {
+                                                    ...node,
+                                                    data: {
+                                                        ...node.data,
+                                                        currentSpeed: newSpeed
                                                     }
                                                 };
                                             }
@@ -705,18 +830,7 @@
                                 'button',
                                 {
                                     key: 'add-wheel-action',
-                                    onClick: () => {
-                                        const newNode = {
-                                            id: `set-wheel-${Date.now()}`,
-                                            type: 'setWheelSpeed',
-                                            position: {
-                                                x: Math.random() * 300 + 100,
-                                                y: Math.random() * 300 + 100
-                                            },
-                                            data: { currentSpeed: null }
-                                        };
-                                        setNodes((nds) => [...nds, newNode]);
-                                    },
+                                    onClick: addWheelSpeedActionNode,
                                     className: 'add-button'
                                 },
                                 '🎡 Acción Velocidad Rueda'
@@ -725,59 +839,11 @@
                                 'button',
                                 {
                                     key: 'add-wheel-value',
-                                    onClick: () => {
-                                        const newNode = {
-                                            id: `wheel-value-${Date.now()}`,
-                                            type: 'wheelSpeedValue',
-                                            position: {
-                                                x: Math.random() * 300 + 100,
-                                                y: Math.random() * 300 + 100
-                                            },
-                                            data: {
-                                                speed: 1.5,
-                                                onChange: (nodeId, newSpeed) => {
-                                                    console.log(`⚙️ Velocidad cambiada en ${nodeId}: ${newSpeed}`);
-
-                                                    // Actualizar el nodo
-                                                    setNodes(nds => nds.map(node => {
-                                                        if (node.id === nodeId) {
-                                                            return {
-                                                                ...node,
-                                                                data: {
-                                                                    ...node.data,
-                                                                    speed: newSpeed
-                                                                }
-                                                            };
-                                                        }
-                                                        return node;
-                                                    }));
-
-                                                    // Guardar si hay conexión activa
-                                                    const isConnected = edges.some(edge => edge.source === nodeId);
-                                                    if (isConnected) {
-                                                        let config = {};
-                                                        try {
-                                                            const stored = localStorage.getItem('gameplayConfig');
-                                                            if (stored) config = JSON.parse(stored);
-                                                        } catch (e) {
-                                                            console.warn('No se pudo leer gameplayConfig:', e);
-                                                        }
-
-                                                        config.wheel = config.wheel || {};
-                                                        config.wheel.rotationSpeed = newSpeed;
-                                                        localStorage.setItem('gameplayConfig', JSON.stringify(config));
-                                                        console.log('✅ gameplayConfig.wheel actualizado:', config);
-                                                    }
-                                                }
-                                            }
-                                        };
-                                        setNodes((nds) => [...nds, newNode]);
-                                    },
+                                    onClick: addWheelSpeedValueNode,
                                     className: 'add-button color-value'
                                 },
                                 '⚙️ Valor Velocidad'
                             ),
-
                         ]
                     ),
                     React.createElement(
@@ -789,7 +855,7 @@
                             nodeTypes,
                             onNodesChange: onNodesChange,
                             onEdgesChange: onEdgesChange,
-                            onConnect: onConnect, // 🔥 Usamos nuestra función personalizada
+                            onConnect: onConnect,
                             fitView: true,
                             children: React.createElement(Background)
                         }

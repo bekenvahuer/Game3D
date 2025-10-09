@@ -35,6 +35,9 @@ export class SceneManager {
             if (saved) {
                 savedConfig = JSON.parse(saved);
                 console.log('💾 Configuración local encontrada:', savedConfig);
+
+                // 🔥 GUARDAR LA CONFIGURACIÓN COMPLETA PARA USO POSTERIOR
+                this.savedGameplayConfig = savedConfig;
             }
         } catch (e) {
             console.warn('⚠️ No se pudo leer gameplayConfig del almacenamiento local:', e);
@@ -45,11 +48,21 @@ export class SceneManager {
         if (isGameplay && configString) {
             gameplayConfig = JSON.parse(decodeURIComponent(configString));
             console.log('🎮 Configuración de gameplay cargada desde URL:', gameplayConfig);
+
+            // 🔥 COMBINAR CON CONFIGURACIÓN DE LOCALSTORAGE
+            if (savedConfig) {
+                gameplayConfig = {
+                    ...gameplayConfig,
+                    wheel: savedConfig.wheel || gameplayConfig.wheel,
+                    environment: savedConfig.environment || gameplayConfig.environment
+                };
+                console.log('🔄 Configuración combinada:', gameplayConfig);
+            }
         }
 
         // 3️⃣ Determinar color de fondo en orden de prioridad:
         //    1. Valor guardado en localStorage
-        //    2. Valor en config de la URL
+        //    2. Valor en config de la URL  
         //    3. Valor por defecto
         const bgColor =
             savedConfig?.environment?.backgroundColor ??
@@ -58,6 +71,13 @@ export class SceneManager {
 
         // Aplicar color de fondo
         scene.background = new THREE.Color(bgColor);
+
+        // 🔥 GUARDAR CONFIGURACIÓN DE RUEDA PARA USO EN GAMEMANAGER
+        if (savedConfig?.wheel) {
+            scene.userData = scene.userData || {};
+            scene.userData.wheelConfig = savedConfig.wheel;
+            console.log('🎡 Configuración de rueda cargada:', savedConfig.wheel);
+        }
 
         // Log amigable según contexto
         if (savedConfig?.environment?.backgroundColor) {

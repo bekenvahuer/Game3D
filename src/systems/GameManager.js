@@ -42,17 +42,27 @@ export class GameManager {
         this.lastTime = 0;
         this.gameplayWindow = null;
 
+        // 🔥 NUEVAS PROPIEDADES PARA LA ROTACIÓN
+        this.wheelRotationSpeed = 0;
+        this.clock = new THREE.Clock();
+        this.sceneReady = false;
+
+        // 🔥 AGREGAR REFERENCIA GLOBAL PARA DEBUG
+        window.gameplayManager = this;
     }
 
     async initialize() {
         try {
             console.log('🚀 Iniciando GameConstruct...');
 
+            // 🔥 LEER CONFIGURACIÓN DE LOCALSTORAGE ANTES DE INICIALIZAR
+            await this.loadConfigFromLocalStorage();
+
             // Inicializar juego
             this.game = new Game(this.config);
             await this.game.init();
 
-            // Cargar modelo GLTF de la rueda
+            // 🔥 CARGAR MODELO ANTES DE CREAR LA ESCENA
             await this.loadHamsterWheelModel();
 
             // Crear escena de prueba
@@ -66,7 +76,6 @@ export class GameManager {
             this.createNewWindowButton();
             this.createControlInterface();
             this.createConstructorButton();
-
 
             // Ocultar loading screen
             this.hideLoadingScreen();
@@ -89,7 +98,31 @@ export class GameManager {
         }
     }
 
-    // 📁 src/systems/GameManager.js
+    // 🔥 NUEVO MÉTODO PARA CARGAR CONFIGURACIÓN DESDE LOCALSTORAGE
+    async loadConfigFromLocalStorage() {
+        try {
+            const storedConfig = localStorage.getItem('gameplayConfig');
+            if (storedConfig) {
+                const gameplayConfig = JSON.parse(storedConfig);
+                console.log('⚙️ Configuración cargada desde localStorage:', gameplayConfig);
+
+                // 🔥 COMBINAR CON LA CONFIGURACIÓN EXISTENTE
+                this.config = {
+                    ...this.config,
+                    wheel: gameplayConfig.wheel || { rotationSpeed: 0 },
+                    environment: gameplayConfig.environment || {}
+                };
+
+                // 🔥 ACTUALIZAR VELOCIDAD DE RUEDA
+                if (gameplayConfig.wheel && gameplayConfig.wheel.rotationSpeed !== undefined) {
+                    this.wheelConfig.rotationSpeed = gameplayConfig.wheel.rotationSpeed;
+                    this.wheelRotationSpeed = gameplayConfig.wheel.rotationSpeed;
+                }
+            }
+        } catch (e) {
+            console.warn('⚠️ No se pudo cargar gameplayConfig:', e);
+        }
+    }
 
     createConstructorButton() {
         console.log('🔄 Creando botón de Constructor de Nodos...');
@@ -138,14 +171,12 @@ export class GameManager {
         console.log('✅ Botón de Constructor creado exitosamente');
     }
 
-
     openConstructorWindow() {
         const url = './src/constructor.html'; // ruta según tu estructura
         const win = window.open(url, 'constructorWindow', 'width=1200,height=800');
         if (win) console.log('🧩 Ventana de Constructor abierta');
         else alert('⚠️ No se pudo abrir la ventana (bloqueada por el navegador)');
     }
-
 
     createNewWindowButton() {
         console.log('🔄 Creando botón de Gameplay...');
@@ -268,9 +299,11 @@ export class GameManager {
 
     async loadHamsterWheelModel() {
         try {
+            console.log('🔄 Cargando modelo de rueda...');
             this.wheelModel = await this.assetLoader.loadGLTF('/assets/models/rueda-hamster.glb',
                 (progress) => this.updateLoadingProgress(progress)
             );
+            console.log('✅ Modelo de rueda cargado exitosamente');
         } catch (error) {
             console.error('❌ Error cargando modelo de rueda:', error);
             this.wheelModel = null;
@@ -278,10 +311,35 @@ export class GameManager {
     }
 
     createTestScene() {
+        console.log('🎬 Creando escena de prueba...');
+
+        // 🔥 VERIFICAR QUE EL MODELO ESTÉ CARGADO ANTES DE USARLO
+        if (this.wheelModel) {
+            console.log('⚙️ Velocidad de rueda aplicada:', this.wheelRotationSpeed, 'rad/seg');
+
+            // 🔥 USAR EL MODELO GLTF DIRECTAMENTE
+            this.wheelMesh = this.wheelModel.scene || this.wheelModel;
+
+            // 🔥 VERIFICAR QUE LOS MÉTODOS EXISTAN ANTES DE LLAMARLOS
+            if (this.wheelMesh.position && typeof this.wheelMesh.position.set === 'function') {
+                this.wheelMesh.position.set(0, 0, 0);
+            }
+
+            if (this.wheelMesh.scale && typeof this.wheelMesh.scale.set === 'function') {
+                this.wheelMesh.scale.set(1, 1, 1);
+            }
+
+            console.log('✅ Modelo de rueda colocado en escena con velocidad:', this.wheelRotationSpeed);
+        } else {
+            console.warn('⚠️ No hay modelo de rueda para mostrar, creando rueda procedural');
+        }
+
         this.createPlayer();
         this.createHamsterWheel();
         console.log('🎮 Player de prueba creado (cubo rojo)');
         console.log('🎡 Rueda de hamster creada');
+
+        this.sceneReady = true;
     }
 
     createPlayer() {
@@ -302,7 +360,7 @@ export class GameManager {
     }
 
     createHamsterWheel() {
-        if (this.wheelModel) {
+        if (this.wheelModel && this.wheelMesh) {
             this.createWheelFromGLTF();
         } else {
             this.createProceduralWheel();
@@ -312,7 +370,6 @@ export class GameManager {
     createWheelFromGLTF() {
         console.log('🎯 Usando modelo GLTF para la rueda');
 
-        this.wheelMesh = this.wheelModel.scene.clone();
         this.wheelMesh.name = "HamsterWheelGLTF";
 
         this.wheelMesh.traverse((child) => {
@@ -390,11 +447,13 @@ export class GameManager {
 
     startGameLoop() {
         this.lastTime = 0;
+        // 🔥 HACER BIND AL LLAMAR EL MÉTODO EN LUGAR DE EN EL CONSTRUCTOR
+        this.gameLoop = this.gameLoop.bind(this);
         this.gameLoop();
     }
 
     gameLoop(currentTime = 0) {
-        requestAnimationFrame((time) => this.gameLoop(time));
+        requestAnimationFrame(this.gameLoop);
 
         const deltaTime = Math.min((currentTime - this.lastTime) / 1000, 0.1);
         this.lastTime = currentTime;
@@ -452,30 +511,51 @@ export class GameManager {
     updateWheelRotation(deltaTime) {
         if (!this.wheelMesh) return;
 
-        // 🔁 Leer velocidad de rotación desde LocalStorage
+        // 🔥 LEER VELOCIDAD ACTUALIZADA DESDE LOCALSTORAGE EN TIEMPO REAL
         const storedConfig = localStorage.getItem('gameplayConfig');
         if (storedConfig) {
             try {
                 const parsed = JSON.parse(storedConfig);
                 if (parsed.wheel && parsed.wheel.rotationSpeed !== undefined) {
                     this.wheelConfig.rotationSpeed = parsed.wheel.rotationSpeed;
+                    this.wheelRotationSpeed = parsed.wheel.rotationSpeed;
+
+                    // Debug para verificar que se está aplicando
+                    if (Math.random() < 0.01) { // Solo mostrar ocasionalmente para no saturar la consola
+                        console.log('⚡ Velocidad actualizada en Gameplay:', this.wheelRotationSpeed, 'rad/seg');
+                    }
                 }
             } catch (err) {
                 console.warn('⚠️ Error al leer configuración de rueda:', err);
             }
         }
 
-        // 🔄 Aplicar rotación
-        this.wheelMesh.rotation.z += this.wheelConfig.rotationSpeed * deltaTime;
+        // 🔄 APLICAR ROTACIÓN
+        if (this.wheelMesh && this.wheelRotationSpeed !== 0) {
+            this.wheelMesh.rotation.z += this.wheelRotationSpeed * deltaTime;
 
-        if (Math.random() < 0.02) {
-            console.log('🎡 Rueda rotando - ángulo:', this.wheelMesh.rotation.z.toFixed(2));
+            // Debug para verificar que está rotando
+            if (Math.random() < 0.02) {
+                console.log('🎡 Rueda rotando - velocidad:', this.wheelRotationSpeed.toFixed(2),
+                    'rad/seg, ángulo:', this.wheelMesh.rotation.z.toFixed(2));
+            }
         }
     }
 
-
     openGameplayWindow() {
         console.log('🪟 Abriendo ventana Gameplay...');
+
+        // 🔥 LEER CONFIGURACIÓN ACTUALIZADA DESDE LOCALSTORAGE
+        let gameplayConfig = {};
+        try {
+            const storedConfig = localStorage.getItem('gameplayConfig');
+            if (storedConfig) {
+                gameplayConfig = JSON.parse(storedConfig);
+                console.log('⚙️ Configuración cargada desde localStorage:', gameplayConfig);
+            }
+        } catch (e) {
+            console.warn('⚠️ No se pudo cargar gameplayConfig:', e);
+        }
 
         const initialCameraData = this.cameraController ? this.cameraController.getCameraData() : {
             position: [-2, 8, 5],
@@ -498,10 +578,12 @@ export class GameManager {
             showUI: true,
             cameraData: initialCameraData,
             environment: {
-                backgroundColor: 0xceb6f5, // ✅ Solo en gameplay
+                backgroundColor: 0xceb6f5,
                 fogColor: 0xceb6f5,
                 fogDensity: 0.001
-            }
+            },
+            // 🔥 AGREGAR CONFIGURACIÓN DE RUEDA DESDE LOCALSTORAGE
+            wheel: gameplayConfig.wheel || { rotationSpeed: 0 }
         };
 
         const configString = encodeURIComponent(JSON.stringify(gameViewConfig));
@@ -515,7 +597,7 @@ export class GameManager {
         }
 
         window.gameplayWindow = this.gameplayWindow;
-        console.log('✅ Ventana Gameplay abierta');
+        console.log('✅ Ventana Gameplay abierta con velocidad de rueda:', gameViewConfig.wheel.rotationSpeed);
 
         window.addEventListener('message', (event) => {
             this.handleGameplayMessage(event);
@@ -601,11 +683,86 @@ export class GameManager {
             localStorage.removeItem('gameplayConfig');
             console.log('♻️ Configuración restaurada a valores por defecto. Recarga la página.');
         };
-    }
 
+        // 🔥 AGREGAR debugWheel AL ÁMBITO GLOBAL
+        window.debugWheel = () => {
+            console.log('🔍 Debug de Rueda - Gameplay Mode:');
+            console.log('- wheelMesh existe:', !!this.wheelMesh);
+            console.log('- wheelRotationSpeed:', this.wheelRotationSpeed);
+            console.log('- wheelConfig.rotationSpeed:', this.wheelConfig.rotationSpeed);
+
+            // 🔥 LEER DIRECTAMENTE DE LOCALSTORAGE
+            const storedConfig = localStorage.getItem('gameplayConfig');
+            console.log('- Config en localStorage:', storedConfig);
+
+            if (storedConfig) {
+                try {
+                    const parsed = JSON.parse(storedConfig);
+                    console.log('- Wheel config parsed:', parsed.wheel);
+                } catch (e) {
+                    console.log('- Error parsing config:', e);
+                }
+            }
+
+            console.log('- Scene ready:', this.sceneReady);
+            console.log('- Modo Gameplay:', GameManager.isGameplayMode());
+
+            if (this.wheelMesh) {
+                console.log('- Posición:', this.wheelMesh.position);
+                console.log('- Rotación:', this.wheelMesh.rotation);
+                console.log('- Escala:', this.wheelMesh.scale);
+            } else {
+                console.log('❌ wheelMesh no está disponible');
+            }
+
+            // 🔥 VERIFICAR SI EL MÉTODO updateWheelRotation SE ESTÁ EJECUTANDO
+            console.log('- Game loop activo:', !!this.lastTime);
+        };
+        // 🔥 FUNCIÓN DE DEBUG MEJORADA
+        window.debugGameplay = () => {
+            console.log('🔍 DEBUG COMPLETO - Gameplay Mode:');
+            console.log('=== CONFIGURACIÓN ===');
+            console.log('- wheelRotationSpeed:', this.wheelRotationSpeed);
+            console.log('- wheelConfig.rotationSpeed:', this.wheelConfig.rotationSpeed);
+
+            // Verificar localStorage
+            const stored = localStorage.getItem('gameplayConfig');
+            console.log('- localStorage gameplayConfig:', stored);
+            if (stored) {
+                try {
+                    const parsed = JSON.parse(stored);
+                    console.log('- Parsed wheel config:', parsed.wheel);
+                } catch (e) {
+                    console.log('- Error parsing:', e);
+                }
+            }
+
+            console.log('=== ESCENA ===');
+            console.log('- Scene ready:', this.sceneReady);
+            console.log('- wheelMesh exists:', !!this.wheelMesh);
+
+            if (this.wheelMesh) {
+                console.log('- wheelMesh rotation:', this.wheelMesh.rotation);
+                console.log('- wheelMesh position:', this.wheelMesh.position);
+            }
+
+            console.log('=== GAME LOOP ===');
+            console.log('- Last time:', this.lastTime);
+            console.log('- Game loop active:', !!this.lastTime);
+
+            // Forzar una rotación manual para prueba
+            if (this.wheelMesh) {
+                this.wheelMesh.rotation.z += 0.1;
+                console.log('🔄 Rotación manual aplicada');
+            }
+        };
+
+        console.log('✅ debugGameplay() disponible en consola');
+    }
 
     setWheelSpeed(speed) {
         this.wheelConfig.rotationSpeed = speed;
+        this.wheelRotationSpeed = speed;
         console.log('⚙️  Velocidad de rueda cambiada a:', speed, 'rad/seg');
     }
 
@@ -674,16 +831,16 @@ export class GameManager {
         let config;
         if (configString) {
             config = JSON.parse(decodeURIComponent(configString));
-            console.log('🎮 Configuración de gameplay cargada:', config);
+            console.log('🎮 Configuración de gameplay cargada desde URL:', config);
         } else {
             // Configuración por defecto para gameplay
             config = {
                 shadows: true,
                 lights: {
-                    ambient: { color: 0xffffff, intensity: 1.0 }, // Cambiado a ceb6f5
-                    directional: { color: 0xceb6f5, intensity: 1.5, position: [10, 15, 5] }, // También actualizado
-                    hemisphere: { skyColor: 0xceb6f5, groundColor: 0xaa99cc, intensity: 3.0 }, // Cielo principal cambiado
-                    fill: { color: 0xceb6f5, intensity: 0.4, position: [0, 0, 0] } // Actualizado
+                    ambient: { color: 0xffffff, intensity: 1.0 },
+                    directional: { color: 0xceb6f5, intensity: 1.5, position: [10, 15, 5] },
+                    hemisphere: { skyColor: 0xceb6f5, groundColor: 0xaa99cc, intensity: 3.0 },
+                    fill: { color: 0xceb6f5, intensity: 0.4, position: [0, 0, 0] }
                 },
                 camera: {
                     fov: 60, near: 0.1, far: 1000,
@@ -695,14 +852,43 @@ export class GameManager {
 
         const gameplayManager = new GameManager();
 
+        // 🔥 CARGAR CONFIGURACIÓN DE LOCALSTORAGE Y COMBINAR
+        try {
+            const storedConfig = localStorage.getItem('gameplayConfig');
+            if (storedConfig) {
+                const gameplayConfig = JSON.parse(storedConfig);
+                console.log('⚙️ Configuración de localStorage cargada en Gameplay:', gameplayConfig);
+
+                // 🔥 COMBINAR CONFIGURACIONES
+                config = {
+                    ...config,
+                    wheel: gameplayConfig.wheel || config.wheel,
+                    environment: gameplayConfig.environment || config.environment
+                };
+
+                // 🔥 APLICAR VELOCIDAD DIRECTAMENTE
+                if (gameplayConfig.wheel && gameplayConfig.wheel.rotationSpeed !== undefined) {
+                    gameplayManager.wheelConfig.rotationSpeed = gameplayConfig.wheel.rotationSpeed;
+                    gameplayManager.wheelRotationSpeed = gameplayConfig.wheel.rotationSpeed;
+                    console.log('🎡 Velocidad de rueda aplicada desde localStorage:', gameplayConfig.wheel.rotationSpeed);
+                }
+            }
+        } catch (e) {
+            console.warn('⚠️ No se pudo cargar gameplayConfig en modo Gameplay:', e);
+        }
+
         // Usar configuración específica para gameplay
-        gameplayManager.config = config; // ✅ IMPORTANTE: Actualizar la configuración
+        gameplayManager.config = config;
         gameplayManager.game = new Game(config);
         await gameplayManager.game.init();
 
         // Cargar recursos
         await gameplayManager.loadHamsterWheelModel();
         gameplayManager.createTestScene();
+
+        // 🔥 INICIAR GAME LOOP EXPLÍCITAMENTE EN MODO GAMEPLAY
+        gameplayManager.startGameLoop();
+        console.log('🎯 Game loop iniciado en modo Gameplay');
 
         // Configurar interfaz de gameplay
         gameplayManager.setupGameplayUI();
@@ -713,7 +899,7 @@ export class GameManager {
         // Ocultar loading screen
         gameplayManager.hideLoadingScreen();
 
-        console.log('✅ Gameplay inicializado correctamente');
+        console.log('✅ Gameplay inicializado correctamente con velocidad:', gameplayManager.wheelRotationSpeed);
         return gameplayManager;
     }
 
