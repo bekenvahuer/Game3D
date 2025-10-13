@@ -43,6 +43,8 @@ export class SceneManager {
             console.warn('⚠️ No se pudo leer gameplayConfig del almacenamiento local:', e);
         }
 
+
+
         // 2️⃣ Si es modo gameplay y hay config en la URL, usarla como base
         let gameplayConfig = {};
         if (isGameplay && configString) {
@@ -57,6 +59,15 @@ export class SceneManager {
                     environment: savedConfig.environment || gameplayConfig.environment
                 };
                 console.log('🔄 Configuración combinada:', gameplayConfig);
+            }
+        }
+
+        // 🔥 OCULTAR SIDE-PANEL EN MODO GAMEPLAY
+        if (isGameplay) {
+            const sidePanel = document.getElementById('side-panel');
+            if (sidePanel) {
+                sidePanel.style.display = 'none';
+                console.log('🎮 Modo gameplay - Side panel oculto');
             }
         }
 

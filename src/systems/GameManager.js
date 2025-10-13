@@ -76,6 +76,7 @@ export class GameManager {
             this.createNewWindowButton();
             this.createControlInterface();
             this.createConstructorButton();
+            this.createCardEditorButton();
 
             // Ocultar loading screen
             this.hideLoadingScreen();
@@ -130,36 +131,9 @@ export class GameManager {
         const button = document.createElement('button');
         button.id = 'constructor-btn';
         button.innerHTML = '🎛️ Abrir Editor de Nodos';
-        button.style.cssText = `
-        position: fixed;
-        top: 70px;
-        right: 20px;
-        padding: 12px 22px;
-        background: linear-gradient(45deg, #ff6a00 0%, #ee0979 100%);
-        color: white;
-        border: none;
-        border-radius: 20px;
-        font-family: 'Arial', sans-serif;
-        font-size: 14px;
-        font-weight: bold;
-        cursor: pointer;
-        z-index: 10000;
-        box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-        transition: all 0.3s ease;
-    `;
-
-        button.addEventListener('mouseenter', () => {
-            button.style.transform = 'translateY(-2px) scale(1.05)';
-            button.style.boxShadow = '0 7px 20px rgba(0,0,0,0.4)';
-        });
-
-        button.addEventListener('mouseleave', () => {
-            button.style.transform = 'translateY(0) scale(1)';
-            button.style.boxShadow = '0 5px 15px rgba(0,0,0,0.3)';
-        });
+        button.style.background = 'linear-gradient(45deg, #ff6a00 0%, #ee0979 100%)';
 
         button.addEventListener('click', () => {
-            // Abrir el constructor en una nueva ventana
             window.open(
                 'constructor.html',
                 'Constructor de Nodos',
@@ -167,8 +141,28 @@ export class GameManager {
             );
         });
 
-        document.body.appendChild(button);
+        document.querySelector('#top-button-container').appendChild(button);
         console.log('✅ Botón de Constructor creado exitosamente');
+    }
+
+    createCardEditorButton() {
+        console.log('🔄 Creando botón de Editor de Cartas...');
+
+        const button = document.createElement('button');
+        button.id = 'card-editor-btn';
+        button.innerHTML = '🃏 Abrir Editor de Cartas';
+        button.style.background = 'linear-gradient(45deg, #00b09b 0%, #96c93d 100%)';
+
+        button.addEventListener('click', () => {
+            window.open(
+                'constructorCartas.html',
+                'Editor de Cartas',
+                'width=1000,height=700,resizable=yes,scrollbars=yes'
+            );
+        });
+
+        document.querySelector('#top-button-container').appendChild(button);
+        console.log('✅ Botón de Editor de Cartas creado exitosamente');
     }
 
     openConstructorWindow() {
@@ -184,37 +178,11 @@ export class GameManager {
         const button = document.createElement('button');
         button.id = 'new-window-btn';
         button.innerHTML = '🎮 Abrir Vista Gameplay';
-        button.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 15px 25px;
-            background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            border-radius: 25px;
-            font-family: 'Arial', sans-serif;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-            z-index: 10000;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-            transition: all 0.3s ease;
-        `;
-
-        button.addEventListener('mouseenter', () => {
-            button.style.transform = 'translateY(-3px) scale(1.05)';
-            button.style.boxShadow = '0 8px 25px rgba(0,0,0,0.4)';
-        });
-
-        button.addEventListener('mouseleave', () => {
-            button.style.transform = 'translateY(0) scale(1)';
-            button.style.boxShadow = '0 6px 20px rgba(0,0,0,0.3)';
-        });
+        button.style.background = 'linear-gradient(45deg, #667eea 0%, #764ba2 100%)';
 
         button.addEventListener('click', () => this.openGameplayWindow());
 
-        document.body.appendChild(button);
+        document.querySelector('#top-button-container').appendChild(button);
         console.log('✅ Botón de Gameplay creado exitosamente');
     }
 
@@ -233,12 +201,12 @@ export class GameManager {
             font-size: 12px;
             z-index: 9999;
             min-width: 280px;
-            border: 2px solid #00ff00;
+            border: 2px solid #6c3cff;
             backdrop-filter: blur(10px);
         `;
 
         controlPanel.innerHTML = `
-            <h3 style="margin: 0 0 10px 0; color: #00ff00;">🎯 Control de Cámara</h3>
+            <h3 style="margin: 0 0 10px 0; color: #6c3cff;">🎯 Control de Cámara</h3>
             <div style="margin-bottom: 8px;">
                 <strong>Controles:</strong><br>
                 • WASD/Flechas: Mover marcador<br>
@@ -248,7 +216,7 @@ export class GameManager {
             </div>
             <div style="margin-bottom: 8px;">
                 <button id="toggle-camera-control" style="
-                    background: #00ff00; 
+                    background: #6c3cff; 
                     color: black; 
                     border: none; 
                     padding: 8px 12px; 
@@ -281,7 +249,7 @@ export class GameManager {
         this.cameraController.setControlling(!isActive);
 
         button.textContent = !isActive ? '⏸️ Desactivar Control' : '🎮 Activar Control de Cámara';
-        button.style.background = !isActive ? '#ff4444' : '#00ff00';
+        button.style.background = !isActive ? '#ff4444' : '#6c3cff';
     }
 
     updateCameraInfo() {
@@ -926,12 +894,12 @@ export class GameManager {
             font-size: 12px;
             z-index: 10000;
             min-width: 250px;
-            border: 2px solid #00ff88;
+            border: 2px solid #dc6434;
             backdrop-filter: blur(10px);
         `;
 
         gameplayUI.innerHTML = `
-            <h3 style="margin: 0 0 10px 0; color: #00ff88;">🎮 Gameplay Mode</h3>
+            <h3 style="margin: 0 0 10px 0; color: #dc6434;">🎮 Gameplay Mode</h3>
             <div style="margin-bottom: 8px;">
                 <strong>Vista en Tiempo Real</strong><br>
                 • Cámara controlada desde GameConstruct<br>

@@ -1,16 +1,18 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Three.js Game</title>
     <link rel="stylesheet" href="./src/styles/main.css">
 </head>
+
 <body>
     <div id="app">
         <!-- CONTENEDOR DEL CANVAS -->
         <div id="canvas-container"></div>
-        
+
         <div id="loading-screen">
             <div class="loading-content">
                 <h1>Cargando modelo 3D...</h1>
@@ -21,7 +23,10 @@
             </div>
         </div>
 
-        <div id="ui" class="ui-hidden">
+        <!-- Panel lateral unificado -->
+        <div id="side-panel">
+
+            <!-- Controles -->
             <div class="controls">
                 <h3>Rueda de Hamster - Controles</h3>
                 <p>🖱️ Arrastrar: Rotar cámara</p>
@@ -31,9 +36,36 @@
                 <p>🔄 Espacio: Rotar rueda</p>
                 <p>🔄 D: Debug</p>
             </div>
+
+            <!-- Portada del juego -->
+            <div class="game-cover">
+                <img src="images/cover.PNG" alt="Game Cover">
+            </div>
+
+            <!-- Solo este panel tiene scroll -->
+            <div class="card-panel">
+                <div class="card-grid">
+                    <img src="images/card1.png" alt="Card 1">
+                    <img src="images/card2.png" alt="Card 2">
+                    <img src="images/card3.png" alt="Card 3">
+                    <img src="images/card4.png" alt="Card 4">
+                    <img src="images/card5.png" alt="Card 5">
+                    <img src="images/card6.png" alt="Card 6">
+                    <img src="images/card7.png" alt="Card 7">
+                    <img src="images/card8.png" alt="Card 8">
+                </div>
+            </div>
+
         </div>
+
+        <!-- Contenedor fijo para botones superiores -->
+        <div id="top-button-container">
+            
+        </div>
+
     </div>
 
     <script type="module" src="./src/main.js"></script>
 </body>
+
 </html>
