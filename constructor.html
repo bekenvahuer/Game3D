@@ -351,6 +351,34 @@
             wheelSpeedValue: WheelSpeedValueNode
         };
 
+        // 🔥 FUNCIÓN QUE APLICA EL COLOR INMEDIATAMENTE
+        const applyBackgroundColor = (color) => {
+            console.log(`🎨 Aplicando color de fondo: ${color}`);
+            
+            // Buscar el elemento del juego o escena donde aplicar el color
+            const gameContainer = document.querySelector('#game-container') || 
+                                 document.querySelector('.game-scene') ||
+                                 document.body;
+            
+            // Aplicar el color de fondo directamente
+            gameContainer.style.backgroundColor = color;
+            
+            // También guardar en localStorage para persistencia
+            let config = {};
+            try {
+                const stored = localStorage.getItem('gameplayConfig');
+                if (stored) config = JSON.parse(stored);
+            } catch (e) {
+                console.warn('No se pudo leer gameplayConfig:', e);
+            }
+
+            config.environment = config.environment || {};
+            config.environment.backgroundColor = color;
+
+            localStorage.setItem('gameplayConfig', JSON.stringify(config));
+            console.log('✅ Color aplicado y guardado:', color);
+        };
+
         const FlowApp = () => {
             const savedNodes = localStorage.getItem("flow-nodes");
             let initialNodes = [];
@@ -404,7 +432,7 @@
             const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
             const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-            // 🔥 FUNCIÓN QUE GUARDA COLOR EN gameplayConfig
+            // 🔥 FUNCIÓN QUE GUARDA COLOR EN gameplayConfig Y LO APLICA INMEDIATAMENTE
             const saveColorToGameplayConfig = (color, showAlert = false) => {
                 console.log(`💾 Guardando color en gameplayConfig: ${color}`);
 
@@ -421,10 +449,13 @@
 
                 localStorage.setItem('gameplayConfig', JSON.stringify(config));
                 console.log('✅ gameplayConfig actualizado:', config);
+                
+                // 🔥 APLICAR EL COLOR INMEDIATAMENTE
+                applyBackgroundColor(color);
 
                 if (showAlert) {
                     setTimeout(() => {
-                        alert(`🎨 Color guardado en gameplayConfig: ${color}\n\nEl juego se actualizará al refrescar.`);
+                        alert(`🎨 Color guardado en gameplayConfig: ${color}\n\nEl color se ha aplicado inmediatamente.`);
                     }, 100);
                 }
             };
@@ -475,7 +506,7 @@
                             const color = sourceNode.data?.color || '#ff6600';
                             console.log(`🎨 Color detectado en conexión: ${color}`);
 
-                            // Guardar en gameplayConfig
+                            // Guardar en gameplayConfig Y APLICAR INMEDIATAMENTE
                             saveColorToGameplayConfig(color);
 
                             // Actualizar nodo destino visualmente
@@ -541,7 +572,7 @@
                         const color = sourceNode.data?.color || '#ff6600';
                         console.log(`🎨 Sincronizando conexión de color: ${color}`);
 
-                        // Guardar en gameplayConfig
+                        // Guardar en gameplayConfig Y APLICAR INMEDIATAMENTE
                         saveColorToGameplayConfig(color);
                     }
 
@@ -575,7 +606,7 @@
                             if (sourceNode && sourceNode.type === 'colorValue') {
                                 currentColor = sourceNode.data?.color || '#ff6600';
 
-                                // Guardar en gameplayConfig cuando se actualiza el color
+                                // Guardar en gameplayConfig cuando se actualiza el color Y APLICAR INMEDIATAMENTE
                                 if (currentColor !== 'Ninguno' && node.data.currentColor !== currentColor) {
                                     saveColorToGameplayConfig(currentColor);
                                 }

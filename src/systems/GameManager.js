@@ -135,7 +135,7 @@ export class GameManager {
 
         button.addEventListener('click', () => {
             window.open(
-                'constructor.html',
+                'src/game/constructor.html',
                 'Constructor de Nodos',
                 'width=900,height=600,resizable=yes,scrollbars=yes'
             );
@@ -155,7 +155,7 @@ export class GameManager {
 
         button.addEventListener('click', () => {
             window.open(
-                'constructorCartas.html',
+                'src/game/constructorCartas.html',
                 'Editor de Cartas',
                 'width=1000,height=700,resizable=yes,scrollbars=yes'
             );

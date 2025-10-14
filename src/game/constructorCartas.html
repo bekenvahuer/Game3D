@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor de Cartas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 10px 0;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #00b09b, #96c93d);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .header p {
+            color: #cbd5e0;
+            font-size: 1rem;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            gap: 20px;
+            height: calc(100vh - 160px);
+        }
+
+        .card-library {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            /* Importante para el scroll */
+        }
+
+        .card-library h2 {
+            margin-bottom: 15px;
+            color: #00b09b;
+            text-align: center;
+            font-size: 1.3rem;
+        }
+
+        .game-cover {
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            flex-shrink: 0;
+            /* Evita que se reduzca */
+        }
+
+        .game-cover img {
+            max-width: 100%;
+            max-height: 120px;
+            /* Altura fija para el cover */
+            width: auto;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .game-cover img:hover {
+            transform: scale(1.03);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .game-cover p {
+            margin-top: 8px;
+            color: #cbd5e0;
+            font-size: 0.8rem;
+            font-style: italic;
+        }
+
+        .card-grid-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            /* Importante para el scroll */
+        }
+
+        .card-grid-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 5px;
+        }
+
+        .card-grid-header h3 {
+            color: #cbd5e0;
+            font-size: 1rem;
+        }
+
+        .card-count {
+            background: rgba(0, 176, 155, 0.2);
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            color: #00b09b;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-grid img {
+            width: 100%;
+            height: 180px;
+            /* Altura reducida para más cartas visibles */
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: grab;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-grid img:hover {
+            transform: translateY(-3px) scale(1.03);
+            border-color: #00b09b;
+            box-shadow: 0 6px 15px rgba(0, 176, 155, 0.3);
+        }
+
+        .card-grid img:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        .combinations-area {
+            flex: 2;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 15px;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .combinations-area h2 {
+            margin-bottom: 15px;
+            color: #96c93d;
+            text-align: center;
+            font-size: 1.3rem;
+        }
+
+        .combinations-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 5px;
+        }
+
+        .combinations-count {
+            background: rgba(150, 201, 61, 0.2);
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            color: #96c93d;
+        }
+
+        .combinations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            flex: 1;
+            padding: 15px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            min-height: 200px;
+            overflow-y: auto;
+        }
+
+        .combinations-grid .empty-message {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #718096;
+            font-style: italic;
+            padding: 30px;
+            font-size: 1.1rem;
+        }
+
+        .combinations-grid img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #00b09b;
+            box-shadow: 0 3px 10px rgba(0, 176, 155, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .combinations-grid img:hover {
+            transform: scale(1.03);
+            box-shadow: 0 5px 15px rgba(0, 176, 155, 0.4);
+        }
+
+        .drop-zone {
+            border: 2px dashed #00b09b !important;
+            background: rgba(0, 176, 155, 0.1) !important;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .control-btn {
+            padding: 10px 20px;
+            background: linear-gradient(45deg, #00b09b, #96c93d);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn.clear {
+            background: linear-gradient(45deg, #ff6a00, #ee0979);
+        }
+
+        /* Scrollbar personalizado */
+        .card-grid::-webkit-scrollbar,
+        .combinations-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .card-grid::-webkit-scrollbar-track,
+        .combinations-grid::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        .card-grid::-webkit-scrollbar-thumb,
+        .combinations-grid::-webkit-scrollbar-thumb {
+            background: linear-gradient(45deg, #00b09b, #96c93d);
+            border-radius: 10px;
+        }
+
+        .card-grid::-webkit-scrollbar-thumb:hover,
+        .combinations-grid::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(45deg, #00a18b, #85b836);
+        }
+
+        /* Efectos de drag and drop */
+        .dragging {
+            opacity: 0.5;
+            transform: scale(0.8);
+            cursor: grabbing !important;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .card-library,
+            .combinations-area {
+                flex: none;
+                min-height: 400px;
+            }
+
+            .card-grid,
+            .combinations-grid {
+                grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+            }
+
+            .game-cover {
+                margin-bottom: 12px;
+                padding: 10px;
+            }
+
+            .game-cover img {
+                max-height: 100px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .control-btn {
+                width: 180px;
+                font-size: 12px;
+            }
+
+            .card-grid,
+            .combinations-grid {
+                grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            }
+
+            .card-grid img,
+            .combinations-grid img {
+                height: 100px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🃏 Editor de Cartas</h1>
+            <p>Arrastra y suelta las cartas para crear combinaciones</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Biblioteca de Cartas -->
+            <div class="card-library">
+                <h2>📚 Biblioteca de Cartas</h2>
+
+                <!-- Cover del Juego -->
+                <div class="game-cover">
+                    <img src="images/cover.PNG" alt="Game Cover">
+                </div>
+
+                <div class="card-grid-container">
+                    <div class="card-grid-header">
+                        <h3>Cartas Disponibles</h3>
+                        <div class="card-count" id="card-count">8 cartas</div>
+                    </div>
+                    <div class="card-grid" id="card-library">
+                        <img src="images/card1.png" alt="Card 1" draggable="true">
+                        <img src="images/card2.png" alt="Card 2" draggable="true">
+                        <img src="images/card3.png" alt="Card 3" draggable="true">
+                        <img src="images/card4.png" alt="Card 4" draggable="true">
+                        <img src="images/card5.png" alt="Card 5" draggable="true">
+                        <img src="images/card6.png" alt="Card 6" draggable="true">
+                        <img src="images/card7.png" alt="Card 7" draggable="true">
+                        <img src="images/card8.png" alt="Card 8" draggable="true">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Área de Combinaciones -->
+            <div class="combinations-area">
+                <h2>🎴 Combinaciones Creadas</h2>
+                <div class="combinations-info">
+                    <h3>Tus Combinaciones</h3>
+                    <div class="combinations-count" id="combinations-count">0 cartas</div>
+                </div>
+                <div class="combinations-grid" id="combinations-area">
+                    <div class="empty-message">
+                        Arrastra cartas aquí para crear combinaciones
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" onclick="saveCombinations()">💾 Guardar</button>
+            <button class="control-btn clear" onclick="clearCombinations()">🗑️ Limpiar</button>
+            <button class="control-btn" onclick="exportCombinations()">📤 Exportar JSON</button>
+        </div>
+    </div>
+
+    <script>
+        // Estado de las combinaciones
+        let combinations = [];
+
+        // Inicializar drag and drop
+        document.addEventListener('DOMContentLoaded', function () {
+            initializeDragAndDrop();
+            updateCardCounts();
+        });
+
+        function initializeDragAndDrop() {
+            const cards = document.querySelectorAll('#card-library img');
+            const combinationsArea = document.getElementById('combinations-area');
+
+            // Configurar eventos para cada carta
+            cards.forEach(card => {
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragend', handleDragEnd);
+            });
+
+            // Configurar área de combinaciones
+            combinationsArea.addEventListener('dragover', handleDragOver);
+            combinationsArea.addEventListener('dragenter', handleDragEnter);
+            combinationsArea.addEventListener('dragleave', handleDragLeave);
+            combinationsArea.addEventListener('drop', handleDrop);
+        }
+
+        function handleDragStart(e) {
+            e.dataTransfer.setData('text/plain', e.target.src);
+            e.target.classList.add('dragging');
+            setTimeout(() => {
+                e.target.style.display = 'none';
+            }, 0);
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            e.target.style.display = 'block';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            e.target.classList.add('drop-zone');
+        }
+
+        function handleDragLeave(e) {
+            e.target.classList.remove('drop-zone');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.target.classList.remove('drop-zone');
+
+            const cardSrc = e.dataTransfer.getData('text/plain');
+            const cardAlt = getCardNameFromSrc(cardSrc);
+
+            // Crear nueva carta en el área de combinaciones
+            addCardToCombinations(cardSrc, cardAlt);
+
+            // Actualizar estado
+            combinations.push({
+                src: cardSrc,
+                alt: cardAlt,
+                timestamp: new Date().toISOString()
+            });
+
+            updateCombinationsDisplay();
+            updateCardCounts();
+        }
+
+        function getCardNameFromSrc(src) {
+            // Extraer nombre del archivo sin extensión
+            const filename = src.split('/').pop().split('.')[0];
+            return filename.charAt(0).toUpperCase() + filename.slice(1);
+        }
+
+        function addCardToCombinations(src, alt) {
+            const combinationsArea = document.getElementById('combinations-area');
+
+            // Remover mensaje de vacío si existe
+            const emptyMessage = combinationsArea.querySelector('.empty-message');
+            if (emptyMessage) {
+                emptyMessage.remove();
+            }
+
+            const newCard = document.createElement('img');
+            newCard.src = src;
+            newCard.alt = alt;
+            newCard.draggable = true;
+            newCard.addEventListener('dragstart', handleDragStart);
+            newCard.addEventListener('dragend', handleDragEnd);
+
+            combinationsArea.appendChild(newCard);
+        }
+
+        function updateCombinationsDisplay() {
+            console.log('Combinaciones actuales:', combinations);
+        }
+
+        function updateCardCounts() {
+            const cardCount = document.querySelectorAll('#card-library img').length;
+            const combinationsCount = combinations.length;
+
+            document.getElementById('card-count').textContent = `${cardCount} cartas`;
+            document.getElementById('combinations-count').textContent = `${combinationsCount} cartas`;
+        }
+
+        function saveCombinations() {
+            if (combinations.length === 0) {
+                alert('⚠️ No hay combinaciones para guardar');
+                return;
+            }
+
+            localStorage.setItem('cardCombinations', JSON.stringify(combinations));
+            alert('✅ Combinaciones guardadas exitosamente');
+        }
+
+        function clearCombinations() {
+            if (confirm('¿Estás seguro de que quieres limpiar todas las combinaciones?')) {
+                combinations = [];
+                const combinationsArea = document.getElementById('combinations-area');
+                combinationsArea.innerHTML = '<div class="empty-message">Arrastra cartas aquí para crear combinaciones</div>';
+                updateCardCounts();
+                alert('🗑️ Combinaciones eliminadas');
+            }
+        }
+
+        function exportCombinations() {
+            if (combinations.length === 0) {
+                alert('⚠️ No hay combinaciones para exportar');
+                return;
+            }
+
+            const dataStr = JSON.stringify(combinations, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(dataBlob);
+            link.download = 'combinaciones-cartas.json';
+            link.click();
+
+            alert('📤 Combinaciones exportadas como JSON');
+        }
+
+        // Cargar combinaciones guardadas al iniciar
+        function loadSavedCombinations() {
+            const saved = localStorage.getItem('cardCombinations');
+            if (saved) {
+                combinations = JSON.parse(saved);
+                combinations.forEach(combo => {
+                    addCardToCombinations(combo.src, combo.alt);
+                });
+                updateCardCounts();
+                console.log('Combinaciones cargadas:', combinations);
+            }
+        }
+
+        // Cargar combinaciones al iniciar
+        loadSavedCombinations();
+    </script>
+</body>
+
+</html>
