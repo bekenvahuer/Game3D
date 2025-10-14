@@ -55,6 +55,9 @@ export class GameManager {
         try {
             console.log('🚀 Iniciando GameConstruct...');
 
+            // 🔥 HACER GLOBAL PARA QUE LOS BOTONES FUNCIONEN
+            window.gameManager = this;
+
             // 🔥 LEER CONFIGURACIÓN DE LOCALSTORAGE ANTES DE INICIALIZAR
             await this.loadConfigFromLocalStorage();
 
@@ -125,26 +128,17 @@ export class GameManager {
         }
     }
 
+    // 🔥 MODIFICAR LOS BOTONES EXISTENTES
     createConstructorButton() {
         console.log('🔄 Creando botón de Constructor de Nodos...');
 
         const button = document.createElement('button');
         button.id = 'constructor-btn';
-        button.innerHTML = '🎛️ Abrir Editor de Nodos';
+        button.innerHTML = '🎛️ Abrir Constructor';
         button.style.background = 'linear-gradient(45deg, #ff6a00 0%, #ee0979 100%)';
 
         button.addEventListener('click', () => {
-            // 🔥 SOLUCIÓN INMEDIATA: Usar URL absoluta basada en la ubicación actual
-            const baseUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '');
-            const constructorUrl = `${baseUrl}/constructor.html`;
-
-            console.log('🌐 Abriendo Constructor en:', constructorUrl);
-
-            window.open(
-                constructorUrl,
-                'Constructor de Nodos',
-                'width=900,height=600,resizable=yes,scrollbars=yes'
-            );
+            this.openConstructorView();
         });
 
         document.querySelector('#top-button-container').appendChild(button);
@@ -156,21 +150,11 @@ export class GameManager {
 
         const button = document.createElement('button');
         button.id = 'card-editor-btn';
-        button.innerHTML = '🃏 Abrir Editor de Cartas';
+        button.innerHTML = '🃏 Abrir Editor Cartas';
         button.style.background = 'linear-gradient(45deg, #00b09b 0%, #96c93d 100%)';
 
         button.addEventListener('click', () => {
-            // 🔥 SOLUCIÓN INMEDIATA: Usar URL absoluta basada en la ubicación actual
-            const baseUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '');
-            const cardEditorUrl = `${baseUrl}/constructorCartas.html`;
-
-            console.log('🌐 Abriendo Editor de Cartas en:', cardEditorUrl);
-
-            window.open(
-                cardEditorUrl,
-                'Editor de Cartas',
-                'width=1000,height=700,resizable=yes,scrollbars=yes'
-            );
+            this.openCardEditorView();
         });
 
         document.querySelector('#top-button-container').appendChild(button);
@@ -584,6 +568,339 @@ export class GameManager {
         });
     }
 
+    // 🔥 INTERFAZ DEL CONSTRUCTOR
+    showConstructorUI() {
+        let constructorUI = document.getElementById('constructor-ui');
+
+        if (!constructorUI) {
+            constructorUI = this.createConstructorUI();
+        }
+
+        constructorUI.style.display = 'block';
+    }
+
+    createConstructorUI() {
+        const div = document.createElement('div');
+        div.id = 'constructor-ui';
+        div.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        color: white;
+        z-index: 10000;
+        display: none;
+        padding: 20px;
+        font-family: Arial, sans-serif;
+        overflow-y: auto;
+    `;
+
+        div.innerHTML = `
+        <div style="max-width: 1200px; margin: 0 auto;">
+            <!-- Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #6c3cff; padding-bottom: 20px;">
+                <h1 style="margin: 0; color: #6c3cff; display: flex; align-items: center; gap: 10px;">
+                    🎛️ Constructor de Nodos
+                </h1>
+                <button id="close-constructor-btn" style="
+                    background: #ff4444;
+                    color: white;
+                    border: none;
+                    padding: 12px 24px;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    font-weight: bold;
+                    font-size: 16px;
+                ">← Volver al Juego</button>
+            </div>
+            
+            <!-- Contenido del Constructor -->
+            <div style="display: grid; grid-template-columns: 250px 1fr; gap: 20px; height: calc(100vh - 150px);">
+                <!-- Panel de herramientas -->
+                <div style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px;">
+                    <h3 style="color: #6c3cff; margin-top: 0;">🧰 Herramientas</h3>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <button class="constructor-tool" data-tool="color" style="
+                            background: #4299e1;
+                            color: white;
+                            border: none;
+                            padding: 12px;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            text-align: left;
+                        ">
+                            🎨 Cambiar Color Fondo
+                        </button>
+                        
+                        <button class="constructor-tool" data-tool="speed" style="
+                            background: #38a169;
+                            color: white;
+                            border: none;
+                            padding: 12px;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            text-align: left;
+                        ">
+                            ⚙️ Controlar Velocidad
+                        </button>
+                        
+                        <button class="constructor-tool" data-tool="camera" style="
+                            background: #ed8936;
+                            color: white;
+                            border: none;
+                            padding: 12px;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            text-align: left;
+                        ">
+                            📷 Configurar Cámara
+                        </button>
+                    </div>
+                    
+                    <!-- Panel de propiedades -->
+                    <div id="constructor-properties" style="margin-top: 30px; background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                        <h4 style="color: #6c3cff; margin-top: 0;">📋 Propiedades</h4>
+                        <p style="opacity: 0.7; font-size: 14px;">Selecciona una herramienta para configurar</p>
+                    </div>
+                </div>
+                
+                <!-- Área de trabajo -->
+                <div style="background: rgba(0,0,0,0.2); border-radius: 10px; padding: 20px; position: relative;">
+                    <div id="constructor-workspace" style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                        <div style="text-align: center; opacity: 0.7;">
+                            <div style="font-size: 48px; margin-bottom: 20px;">🛠️</div>
+                            <h3 style="color: #6c3cff;">Área de Trabajo</h3>
+                            <p>Arrastra herramientas aquí para crear tu configuración</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        document.body.appendChild(div);
+
+        // Agregar event listeners
+        setTimeout(() => {
+            document.getElementById('close-constructor-btn').addEventListener('click', () => {
+                this.closeSpecialViews();
+            });
+
+            // Agregar interactividad a las herramientas
+            document.querySelectorAll('.constructor-tool').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    this.handleConstructorTool(e.target.getAttribute('data-tool'));
+                });
+            });
+        }, 100);
+
+        return div;
+    }
+
+    // 🔥 INTERFAZ DEL EDITOR DE CARTAS
+    showCardEditorUI() {
+        let cardEditorUI = document.getElementById('card-editor-ui');
+
+        if (!cardEditorUI) {
+            cardEditorUI = this.createCardEditorUI();
+        }
+
+        cardEditorUI.style.display = 'block';
+    }
+
+    createCardEditorUI() {
+        const div = document.createElement('div');
+        div.id = 'card-editor-ui';
+        div.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #1a2a3a 0%, #2d1b69 100%);
+        color: white;
+        z-index: 10000;
+        display: none;
+        padding: 20px;
+        font-family: Arial, sans-serif;
+        overflow-y: auto;
+    `;
+
+        div.innerHTML = `
+        <div style="max-width: 1400px; margin: 0 auto;">
+            <!-- Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #00b09b; padding-bottom: 20px;">
+                <h1 style="margin: 0; color: #00b09b; display: flex; align-items: center; gap: 10px;">
+                    🃏 Editor de Cartas
+                </h1>
+                <button id="close-card-editor-btn" style="
+                    background: #ff4444;
+                    color: white;
+                    border: none;
+                    padding: 12px 24px;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    font-weight: bold;
+                    font-size: 16px;
+                ">← Volver al Juego</button>
+            </div>
+            
+            <!-- Contenido del Editor de Cartas -->
+            <div style="display: grid; grid-template-columns: 300px 1fr 300px; gap: 20px; height: calc(100vh - 150px);">
+                <!-- Biblioteca de cartas -->
+                <div style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px;">
+                    <h3 style="color: #00b09b; margin-top: 0;">📚 Biblioteca</h3>
+                    <div style="display: flex; flex-direction: column; gap: 10px; max-height: 500px; overflow-y: auto;">
+                        ${this.generateCardLibrary()}
+                    </div>
+                    <button style="
+                        background: #00b09b;
+                        color: white;
+                        border: none;
+                        padding: 12px;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        width: 100%;
+                        margin-top: 15px;
+                        font-weight: bold;
+                    ">➕ Nueva Carta</button>
+                </div>
+                
+                <!-- Vista previa de carta -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div style="background: rgba(0,0,0,0.3); padding: 30px; border-radius: 10px; flex: 1; display: flex; justify-content: center; align-items: center;">
+                        <div id="card-preview" style="
+                            width: 300px;
+                            height: 420px;
+                            background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+                            border-radius: 15px;
+                            border: 3px solid gold;
+                            display: flex;
+                            flex-direction: column;
+                            justify-content: center;
+                            align-items: center;
+                            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+                            padding: 20px;
+                            text-align: center;
+                        ">
+                            <h3 id="card-title" style="margin: 0 0 15px 0; font-size: 24px; color: white;">Título de Carta</h3>
+                            <div style="width: 80px; height: 80px; background: gold; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 15px 0; font-size: 24px;">
+                                ⚡
+                            </div>
+                            <p id="card-description" style="margin: 0; color: white; font-size: 14px;">Descripción de la carta</p>
+                            <div id="card-stats" style="margin-top: 20px; font-weight: bold; color: gold;">Poder: 10</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Controles de edición -->
+                    <div style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px;">
+                        <h3 style="color: #00b09b; margin-top: 0;">✏️ Editar Carta</h3>
+                        <div style="display: grid; gap: 10px;">
+                            <input type="text" id="card-title-input" placeholder="Título de la carta" style="padding: 10px; border-radius: 5px; border: none; background: rgba(255,255,255,0.9);">
+                            <textarea id="card-desc-input" placeholder="Descripción" style="padding: 10px; border-radius: 5px; border: none; background: rgba(255,255,255,0.9); height: 80px;"></textarea>
+                            <input type="number" id="card-power-input" placeholder="Poder" style="padding: 10px; border-radius: 5px; border: none; background: rgba(255,255,255,0.9);">
+                            <button style="background: #00b09b; color: white; border: none; padding: 12px; border-radius: 5px; cursor: pointer; font-weight: bold;">
+                                💾 Guardar Carta
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Cartas creadas -->
+                <div style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px;">
+                    <h3 style="color: #00b09b; margin-top: 0;">🃏 Tus Cartas</h3>
+                    <div style="display: flex; flex-direction: column; gap: 10px; max-height: 500px; overflow-y: auto;">
+                        <div class="user-card" style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                            <strong>🔥 Carta de Fuego</strong>
+                            <div style="font-size: 12px; opacity: 0.8;">Poder: 8</div>
+                        </div>
+                        <div class="user-card" style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                            <strong>💧 Carta de Agua</strong>
+                            <div style="font-size: 12px; opacity: 0.8;">Poder: 7</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        document.body.appendChild(div);
+
+        // Agregar event listeners
+        setTimeout(() => {
+            document.getElementById('close-card-editor-btn').addEventListener('click', () => {
+                this.closeSpecialViews();
+            });
+
+            // Conectar inputs con vista previa
+            this.setupCardEditorInteractions();
+        }, 100);
+
+        return div;
+    }
+
+    // 🔥 NUEVOS MÉTODOS PARA MANEJAR VISTAS
+    openConstructorView() {
+        console.log('🎛️ Abriendo Constructor de Nodos...');
+        this.hideGameElements();
+        this.showConstructorUI();
+        document.title = 'Constructor de Nodos - GameConstruct';
+    }
+
+    openCardEditorView() {
+        console.log('🃏 Abriendo Editor de Cartas...');
+        this.hideGameElements();
+        this.showCardEditorUI();
+        document.title = 'Editor de Cartas - GameConstruct';
+    }
+
+    closeSpecialViews() {
+        console.log('🔙 Cerrando vistas especiales...');
+        this.hideAllSpecialViews();
+        this.showGameElements();
+        document.title = 'Three.js Game';
+    }
+
+    hideGameElements() {
+        // Ocultar elementos del juego principal
+        const elementsToHide = ['game-container', 'side-panel', 'top-button-container'];
+        elementsToHide.forEach(id => {
+            const element = document.getElementById(id);
+            if (element) element.style.display = 'none';
+        });
+
+        // Ocultar canvas de Three.js
+        if (this.game && this.game.renderer) {
+            this.game.renderer.domElement.style.display = 'none';
+        }
+    }
+
+    showGameElements() {
+        // Mostrar elementos del juego principal
+        const elementsToShow = ['game-container', 'side-panel', 'top-button-container'];
+        elementsToShow.forEach(id => {
+            const element = document.getElementById(id);
+            if (element) element.style.display = 'block';
+        });
+
+        // Mostrar canvas de Three.js
+        if (this.game && this.game.renderer) {
+            this.game.renderer.domElement.style.display = 'block';
+        }
+    }
+
+    hideAllSpecialViews() {
+        // Ocultar todas las vistas especiales
+        const specialViews = ['constructor-ui', 'card-editor-ui'];
+        specialViews.forEach(id => {
+            const element = document.getElementById(id);
+            if (element) element.style.display = 'none';
+        });
+    }
+
     handleGameplayMessage(event) {
         if (event.data.type === 'GAMEPLAY_READY') {
             console.log('🎮 Gameplay listo, enviando datos iniciales...');
@@ -972,6 +1289,222 @@ export class GameManager {
                 <strong>Estado:</strong> ${connectionStatus}<br>
                 <strong>Modo:</strong> Gameplay Activo
             `;
+        }
+    }
+
+    // 🔥 FUNCIONES AUXILIARES
+    generateCardLibrary() {
+        const cards = [
+            { name: 'Carta Básica', emoji: '🃏', power: 5, color: '#667eea' },
+            { name: 'Carta de Fuego', emoji: '🔥', power: 8, color: '#e53e3e' },
+            { name: 'Carta de Agua', emoji: '💧', power: 7, color: '#3182ce' },
+            { name: 'Carta de Aire', emoji: '🌪️', power: 6, color: '#68d391' },
+            { name: 'Carta de Tierra', emoji: '🌍', power: 9, color: '#d69e2e' }
+        ];
+
+        return cards.map(card => `
+        <div class="library-card" data-card='${JSON.stringify(card)}' style="
+            background: ${card.color}20;
+            border: 2px solid ${card.color};
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 20px;">${card.emoji}</span>
+                <div>
+                    <strong>${card.name}</strong>
+                    <div style="font-size: 12px; opacity: 0.8;">Poder: ${card.power}</div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+    }
+
+    setupCardEditorInteractions() {
+        // Conectar inputs con vista previa
+        const titleInput = document.getElementById('card-title-input');
+        const descInput = document.getElementById('card-desc-input');
+        const powerInput = document.getElementById('card-power-input');
+
+        if (titleInput) {
+            titleInput.addEventListener('input', () => {
+                const titleElement = document.getElementById('card-title');
+                if (titleElement) titleElement.textContent = titleInput.value || 'Título de Carta';
+            });
+        }
+
+        if (descInput) {
+            descInput.addEventListener('input', () => {
+                const descElement = document.getElementById('card-description');
+                if (descElement) descElement.textContent = descInput.value || 'Descripción de la carta';
+            });
+        }
+
+        if (powerInput) {
+            powerInput.addEventListener('input', () => {
+                const statsElement = document.getElementById('card-stats');
+                if (statsElement) statsElement.textContent = `Poder: ${powerInput.value || '10'}`;
+            });
+        }
+
+        // Agregar interactividad a las cartas de la biblioteca
+        document.querySelectorAll('.library-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const cardData = JSON.parse(card.getAttribute('data-card'));
+                this.loadCardIntoEditor(cardData);
+            });
+        });
+    }
+
+    loadCardIntoEditor(cardData) {
+        const titleInput = document.getElementById('card-title-input');
+        const descInput = document.getElementById('card-desc-input');
+        const powerInput = document.getElementById('card-power-input');
+        const cardPreview = document.getElementById('card-preview');
+
+        if (titleInput) titleInput.value = cardData.name;
+        if (descInput) descInput.value = `Una poderosa carta ${cardData.name.toLowerCase()}`;
+        if (powerInput) powerInput.value = cardData.power;
+
+        // Actualizar vista previa
+        const titleElement = document.getElementById('card-title');
+        const descElement = document.getElementById('card-description');
+        const statsElement = document.getElementById('card-stats');
+
+        if (titleElement) titleElement.textContent = cardData.name;
+        if (descElement) descElement.textContent = `Una poderosa carta ${cardData.name.toLowerCase()}`;
+        if (statsElement) statsElement.textContent = `Poder: ${cardData.power}`;
+
+        // Actualizar estilo de la carta preview
+        if (cardPreview) {
+            cardPreview.style.background = `linear-gradient(45deg, ${cardData.color} 0%, ${this.lightenColor(cardData.color, 20)} 100%)`;
+        }
+    }
+
+    lightenColor(color, percent) {
+        // Función auxiliar para aclarar colores
+        const num = parseInt(color.replace("#", ""), 16);
+        const amt = Math.round(2.55 * percent);
+        const R = (num >> 16) + amt;
+        const G = (num >> 8 & 0x00FF) + amt;
+        const B = (num & 0x0000FF) + amt;
+        return "#" + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+            (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+            (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1);
+    }
+
+    handleConstructorTool(tool) {
+        console.log('🛠️ Herramienta seleccionada:', tool);
+
+        const propertiesDiv = document.getElementById('constructor-properties');
+        if (!propertiesDiv) return;
+
+        const properties = {
+            color: `
+            <h4>🎨 Cambiar Color de Fondo</h4>
+            <input type="color" id="bg-color-picker" value="#ceb6f5" style="width: 100%; margin-bottom: 10px;">
+            <button onclick="window.gameManager.applyBackgroundColor()" style="
+                background: #6c3cff;
+                color: white;
+                border: none;
+                padding: 8px 12px;
+                border-radius: 5px;
+                cursor: pointer;
+                width: 100%;
+            ">Aplicar Color</button>
+        `,
+            speed: `
+            <h4>⚙️ Controlar Velocidad de Rueda</h4>
+            <input type="range" id="speed-slider" min="0" max="5" step="0.1" value="1.5" style="width: 100%; margin-bottom: 10px;">
+            <div style="text-align: center; margin-bottom: 10px;">
+                Velocidad: <span id="speed-value">1.5</span> rad/seg
+            </div>
+            <button onclick="window.gameManager.applyWheelSpeed()" style="
+                background: #38a169;
+                color: white;
+                border: none;
+                padding: 8px 12px;
+                border-radius: 5px;
+                cursor: pointer;
+                width: 100%;
+            ">Aplicar Velocidad</button>
+        `,
+            camera: `
+            <h4>📷 Configurar Cámara</h4>
+            <button onclick="window.gameManager.captureCameraPosition()" style="
+                background: #ed8936;
+                color: white;
+                border: none;
+                padding: 8px 12px;
+                border-radius: 5px;
+                cursor: pointer;
+                width: 100%;
+                margin-bottom: 8px;
+            ">Capturar Posición Actual</button>
+            <button onclick="window.gameManager.resetCamera()" style="
+                background: #e53e3e;
+                color: white;
+                border: none;
+                padding: 8px 12px;
+                border-radius: 5px;
+                cursor: pointer;
+                width: 100%;
+            ">Resetear Cámara</button>
+        `
+        };
+
+        propertiesDiv.innerHTML = properties[tool] || '<p>Selecciona una herramienta</p>';
+
+        // Configurar interactividad específica
+        if (tool === 'speed') {
+            const slider = document.getElementById('speed-slider');
+            const value = document.getElementById('speed-value');
+            if (slider && value) {
+                slider.addEventListener('input', () => {
+                    value.textContent = slider.value;
+                });
+            }
+        }
+    }
+
+    // 🔥 FUNCIONES DE APLICACIÓN
+    applyBackgroundColor() {
+        const colorPicker = document.getElementById('bg-color-picker');
+        if (colorPicker) {
+            const color = colorPicker.value;
+            console.log('🎨 Aplicando color de fondo:', color);
+
+            // Aplicar color inmediatamente
+            document.body.style.backgroundColor = color;
+
+            // Guardar en configuración
+            let config = JSON.parse(localStorage.getItem('gameplayConfig') || '{}');
+            config.environment = config.environment || {};
+            config.environment.backgroundColor = color;
+            localStorage.setItem('gameplayConfig', JSON.stringify(config));
+
+            alert(`✅ Color de fondo aplicado: ${color}`);
+        }
+    }
+
+    applyWheelSpeed() {
+        const slider = document.getElementById('speed-slider');
+        if (slider) {
+            const speed = parseFloat(slider.value);
+            console.log('⚙️ Aplicando velocidad de rueda:', speed);
+
+            // Aplicar velocidad
+            this.wheelRotationSpeed = speed;
+
+            // Guardar en configuración
+            let config = JSON.parse(localStorage.getItem('gameplayConfig') || '{}');
+            config.wheel = config.wheel || {};
+            config.wheel.rotationSpeed = speed;
+            localStorage.setItem('gameplayConfig', JSON.stringify(config));
+
+            alert(`✅ Velocidad de rueda aplicada: ${speed} rad/seg`);
         }
     }
 }
