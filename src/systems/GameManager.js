@@ -134,9 +134,11 @@ export class GameManager {
         button.style.background = 'linear-gradient(45deg, #ff6a00 0%, #ee0979 100%)';
 
         button.addEventListener('click', () => {
-            // 🔥 SOLUCIÓN DIRECTA: Usar siempre desde root
-            const constructorUrl = window.location.origin + '/constructor.html';
-            console.log('🌐 Abriendo:', constructorUrl);
+            // 🔥 SOLUCIÓN INMEDIATA: Usar URL absoluta basada en la ubicación actual
+            const baseUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '');
+            const constructorUrl = `${baseUrl}/constructor.html`;
+
+            console.log('🌐 Abriendo Constructor en:', constructorUrl);
 
             window.open(
                 constructorUrl,
@@ -158,9 +160,11 @@ export class GameManager {
         button.style.background = 'linear-gradient(45deg, #00b09b 0%, #96c93d 100%)';
 
         button.addEventListener('click', () => {
-            // 🔥 SOLUCIÓN DIRECTA: Usar siempre desde root
-            const cardEditorUrl = window.location.origin + '/constructorCartas.html';
-            console.log('🌐 Abriendo:', cardEditorUrl);
+            // 🔥 SOLUCIÓN INMEDIATA: Usar URL absoluta basada en la ubicación actual
+            const baseUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '');
+            const cardEditorUrl = `${baseUrl}/constructorCartas.html`;
+
+            console.log('🌐 Abriendo Editor de Cartas en:', cardEditorUrl);
 
             window.open(
                 cardEditorUrl,
