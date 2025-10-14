@@ -134,8 +134,12 @@ export class GameManager {
         button.style.background = 'linear-gradient(45deg, #ff6a00 0%, #ee0979 100%)';
 
         button.addEventListener('click', () => {
+            // 🔥 SOLUCIÓN DIRECTA: Usar siempre desde root
+            const constructorUrl = window.location.origin + '/constructor.html';
+            console.log('🌐 Abriendo:', constructorUrl);
+
             window.open(
-                'src/game/constructor.html',
+                constructorUrl,
                 'Constructor de Nodos',
                 'width=900,height=600,resizable=yes,scrollbars=yes'
             );
@@ -154,8 +158,12 @@ export class GameManager {
         button.style.background = 'linear-gradient(45deg, #00b09b 0%, #96c93d 100%)';
 
         button.addEventListener('click', () => {
+            // 🔥 SOLUCIÓN DIRECTA: Usar siempre desde root
+            const cardEditorUrl = window.location.origin + '/constructorCartas.html';
+            console.log('🌐 Abriendo:', cardEditorUrl);
+
             window.open(
-                'src/game/constructorCartas.html',
+                cardEditorUrl,
                 'Editor de Cartas',
                 'width=1000,height=700,resizable=yes,scrollbars=yes'
             );
